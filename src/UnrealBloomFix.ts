@@ -33,7 +33,7 @@ import { LuminosityHighPassShader } from "three/examples/jsm/shaders/LuminosityH
  * Reference:
  * - https://docs.unrealengine.com/latest/INT/Engine/Rendering/PostProcessEffects/Bloom/
  */
-class TransparentBackgroundFixedUnrealBloomPass extends Pass {
+class UnrealBloomFix extends Pass {
   strength: number;
   radius: number;
   threshold: number;
@@ -277,7 +277,7 @@ class TransparentBackgroundFixedUnrealBloomPass extends Pass {
       this.separableBlurMaterials[i].uniforms["colorTexture"].value =
         inputRenderTarget.texture;
       this.separableBlurMaterials[i].uniforms["direction"].value =
-        TransparentBackgroundFixedUnrealBloomPass.BlurDirectionX;
+        UnrealBloomFix.BlurDirectionX;
       renderer.setRenderTarget(this.renderTargetsHorizontal[i]);
       renderer.clear();
       this.fsQuad.render(renderer);
@@ -285,7 +285,7 @@ class TransparentBackgroundFixedUnrealBloomPass extends Pass {
       this.separableBlurMaterials[i].uniforms["colorTexture"].value =
         this.renderTargetsHorizontal[i].texture;
       this.separableBlurMaterials[i].uniforms["direction"].value =
-        TransparentBackgroundFixedUnrealBloomPass.BlurDirectionY;
+        UnrealBloomFix.BlurDirectionY;
       renderer.setRenderTarget(this.renderTargetsVertical[i]);
       renderer.clear();
       this.fsQuad.render(renderer);
@@ -429,7 +429,7 @@ class TransparentBackgroundFixedUnrealBloomPass extends Pass {
   }
 }
 
-TransparentBackgroundFixedUnrealBloomPass.BlurDirectionX = new Vector2(1.0, 0.0);
-TransparentBackgroundFixedUnrealBloomPass.BlurDirectionY = new Vector2(0.0, 1.0);
+UnrealBloomFix.BlurDirectionX = new Vector2(1.0, 0.0);
+UnrealBloomFix.BlurDirectionY = new Vector2(0.0, 1.0);
 
-export { TransparentBackgroundFixedUnrealBloomPass as UnrealBloomPass };
+export { UnrealBloomFix as UnrealBloomPass };
