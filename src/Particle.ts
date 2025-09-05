@@ -1,40 +1,87 @@
-import { Mesh, MeshBasicMaterial, Plane, ShaderMaterial, SphereGeometry, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, Object3D, Points, PointsMaterial, Vector3 } from "three";
 import _ from "lodash";
 
-const colors = [0xff9500, 0x00bc7f, 0xf856b3, 0x5f43e9];
+// Stream color palette will be controlled by caller; keep default white.
 
-class Particle extends Mesh {
-  rotationSpeed: number;
-  angle: Vector3;
-  center: Mesh;
+class Particle extends Points {
+  velocity: Vector3;
+  opacity: number;
+  alive: boolean;
+  center: Object3D;
+  radiusFadeIn: number;
 
-  constructor(center: Mesh, sizeMultiplier: number = 1.0) {
-    const randomRadius = _.random(0.5, 1.2) * sizeMultiplier;
-    const particleGeo = new SphereGeometry(randomRadius, 32, 32);
-    const particleMaterial = new MeshBasicMaterial({ color: _.sample(colors) });
-    super(particleGeo, particleMaterial);
+  constructor(center: Object3D, size: number = 1.0, color: number = 0xffffff) {
+    const geo = new BufferGeometry();
+    // single vertex at origin; we'll position the whole Points object.
+    geo.setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3));
+    const mat = new PointsMaterial({ size, color, transparent: true, opacity: 1.0, depthWrite: false, sizeAttenuation: true });
+    super(geo, mat);
     this.center = center;
-
-    const plane = new Plane();
-    const point = new Vector3();
-    this.angle = new Vector3(
-      Math.random(),
-      Math.random(),
-      Math.random()
-    ).normalize();
-    this.rotationSpeed = _.random(-0.002, 0.002);
-    plane.normal.copy(this.angle);
-    point.set(Math.random(), Math.random(), Math.random());
-    plane.projectPoint(point, this.position);
-    this.position.setLength(_.random(15, 50));
-    this.position.applyAxisAngle(this.angle, Math.random() / 10);
-    this.position.add(this.center.position);
+    this.velocity = new Vector3();
+    this.opacity = 1.0;
+    this.alive = false;
+    this.radiusFadeIn = 12; // start fading when within this radius of center
   }
 
-  render() {
-    this.position.sub(this.center.position);
-    this.position.applyAxisAngle(this.angle, this.rotationSpeed);
-    this.position.add(this.center.position);
+  spawn(at: Vector3, initialVelocity: Vector3, color: number, size: number) {
+    (this.material as PointsMaterial).color.setHex(color);
+    (this.material as PointsMaterial).size = size;
+    this.position.copy(at);
+    this.velocity.copy(initialVelocity);
+    this.opacity = 1.0;
+    (this.material as PointsMaterial).opacity = this.opacity;
+    this.alive = true;
+  }
+
+  update(dt: number) {
+    if (!this.alive) return;
+    // Accelerate slightly toward center
+    const toCenter = new Vector3().subVectors(this.center.position, this.position);
+    const dist = toCenter.length();
+    if (dist > 0.0001) {
+      toCenter.normalize();
+      // gentle attraction toward center
+      this.velocity.addScaledVector(toCenter, 4.0 * dt);
+    }
+    // slight swirl component
+    const swirl = new Vector3(-toCenter.y, toCenter.x, toCenter.z).multiplyScalar(0.5 * dt);
+    this.velocity.add(swirl);
+
+    // Inside the core radius, damp movement and prevent outward motion to avoid any 'bounce'
+    if (dist < this.radiusFadeIn) {
+      // damp overall speed
+      this.velocity.multiplyScalar(0.6);
+      // remove outward radial component
+      const outward = this.position.clone().sub(this.center.position).normalize();
+      const radialSpeed = this.velocity.dot(outward);
+      if (radialSpeed > 0) {
+        this.velocity.addScaledVector(outward, -radialSpeed);
+      }
+    }
+
+    // Integrate position
+    this.position.addScaledVector(this.velocity, dt);
+
+    // Recompute distance after integration for correct fade/removal
+    const distAfter = this.position.distanceTo(this.center.position);
+
+    // Fade out when entering core radius (based on post-integration distance)
+    if (distAfter < this.radiusFadeIn) {
+      this.opacity = Math.max(0, Math.min(1, distAfter / this.radiusFadeIn));
+      (this.material as PointsMaterial).opacity = this.opacity;
+    }
+
+    // Recycle if fully faded or actually reached very close to center
+    if (this.opacity <= 0.02 || distAfter < 1.5) {
+      this.alive = false;
+      // Hide without disposing (pooling)
+      (this.material as PointsMaterial).opacity = 0.0;
+    }
+  }
+
+  disposeResources() {
+    this.geometry.dispose();
+    (this.material as PointsMaterial).dispose();
   }
 }
 
