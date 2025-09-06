@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Object3D, Points, PointsMaterial, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, Object3D, Points, PointsMaterial, Vector3, Texture, AdditiveBlending } from "three";
 import _ from "lodash";
 
 // Stream color palette will be controlled by caller; keep default white.
@@ -9,27 +9,35 @@ class Particle extends Points {
   alive: boolean;
   center: Object3D;
   radiusFadeIn: number;
+  typeId: number;
 
   constructor(center: Object3D, size: number = 1.0, color: number = 0xffffff) {
     const geo = new BufferGeometry();
     // single vertex at origin; we'll position the whole Points object.
     geo.setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3));
     const mat = new PointsMaterial({ size, color, transparent: true, opacity: 1.0, depthWrite: false, sizeAttenuation: true });
+    mat.blending = AdditiveBlending;
+    mat.alphaTest = 0.3;
     super(geo, mat);
     this.center = center;
     this.velocity = new Vector3();
     this.opacity = 1.0;
     this.alive = false;
     this.radiusFadeIn = 12; // start fading when within this radius of center
+    this.typeId = -1;
   }
 
-  spawn(at: Vector3, initialVelocity: Vector3, color: number, size: number) {
-    (this.material as PointsMaterial).color.setHex(color);
-    (this.material as PointsMaterial).size = size;
+  spawn(at: Vector3, initialVelocity: Vector3, color: number, size: number, map: Texture | null, typeId: number) {
+    const mat = (this.material as PointsMaterial);
+    mat.color.setHex(color);
+    mat.size = size;
+    mat.map = map || null;
+    if (mat.map) mat.map.needsUpdate = true;
+    this.typeId = typeId;
     this.position.copy(at);
     this.velocity.copy(initialVelocity);
     this.opacity = 1.0;
-    (this.material as PointsMaterial).opacity = this.opacity;
+    mat.opacity = this.opacity;
     this.alive = true;
   }
 

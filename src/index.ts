@@ -2,8 +2,84 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import Particle from "./Particle";
 
-// Colors for four data streams
-const STREAM_COLORS = [0x59e3ff, 0xffc247, 0xb387ff, 0xff6fa0];
+// Particle type configuration (4 types with distinct colors and shapes)
+type ShapeName = 'circle' | 'roundedSquare' | 'triangle' | 'diamond';
+
+type TypeConfig = {
+  id: number;
+  color: number;
+  shape: ShapeName;
+  sizeMult: number;
+  maxCount: number;
+  texture: THREE.Texture | null;
+};
+
+const DEFAULT_COLORS: number[] = [0x59e3ff, 0xffc247, 0xb387ff, 0xff6fa0];
+
+function makeShapeTexture(shape: ShapeName, size: number = 64): THREE.Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = 'white';
+  ctx.strokeStyle = 'white';
+  ctx.lineWidth = Math.max(2, size * 0.06);
+  const r = size * 0.42;
+  const cx = size / 2;
+  const cy = size / 2;
+  ctx.beginPath();
+  if (shape === 'circle') {
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (shape === 'roundedSquare') {
+    const rad = size * 0.18;
+    const x = cx - r;
+    const y = cy - r;
+    const w = r * 2;
+    const h = r * 2;
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+    ctx.fill();
+  } else if (shape === 'triangle') {
+    const h = r * Math.sqrt(3);
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx - h / 2, cy + r / 2);
+    ctx.lineTo(cx + h / 2, cy + r / 2);
+    ctx.closePath();
+    ctx.fill();
+  } else if (shape === 'diamond') {
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  tex.generateMipmaps = true;
+  return tex;
+}
+
+const types: TypeConfig[] = [
+  { id: 0, color: DEFAULT_COLORS[0], shape: 'circle',        sizeMult: 1.0, maxCount: 50, texture: null },
+  { id: 1, color: DEFAULT_COLORS[1], shape: 'roundedSquare', sizeMult: 1.0, maxCount: 50, texture: null },
+  { id: 2, color: DEFAULT_COLORS[2], shape: 'triangle',      sizeMult: 1.0, maxCount: 50, texture: null },
+  { id: 3, color: DEFAULT_COLORS[3], shape: 'diamond',       sizeMult: 1.0, maxCount: 50, texture: null },
+];
+
+for (const t of types) {
+  t.texture = makeShapeTexture(t.shape);
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
@@ -81,19 +157,30 @@ const nebulaPoints = new THREE.Points(nebulaGeometry, nebulaMaterial);
 scene.add(nebulaPoints);
 
 // Particle streams with pooling
-let maxParticles = 200; // adjustable via UI
+let maxParticles = 200; // legacy overall cap (kept for compatibility)
 let spawnRate = 60; // ms between spawn cycles (we spawn 4 per cycle)
-let sizeMultiplier = 1.0;
+let sizeMultiplier = 1.0; // global multiplier applied on top of per-type size
 
 const particlePool: Particle[] = [];
 const activeParticles: Particle[] = [];
+
+function totalMaxParticles(): number {
+  return types.reduce((sum, t) => sum + t.maxCount, 0);
+}
+
+function activeCountForType(typeId: number): number {
+  let n = 0;
+  for (const p of activeParticles) if (p.alive && p.typeId === typeId) n++;
+  return n;
+}
 
 function getPooledParticle(): Particle | null {
   // Find an inactive particle in pool
   const p = particlePool.find((pp) => !pp.alive);
   if (p) return p;
-  // Create new if under cap (pool size = maxParticles for safety)
-  if (particlePool.length < maxParticles) {
+  // Create new if under cap
+  const poolCap = Math.max(maxParticles, totalMaxParticles());
+  if (particlePool.length < poolCap) {
     const created = new Particle(centerAnchor, 1.0);
     particlePool.push(created);
     return created;
@@ -101,9 +188,10 @@ function getPooledParticle(): Particle | null {
   return null;
 }
 
-function spawnStreamParticle(color: number) {
-  // Cap active count
-  if (activeParticles.length >= maxParticles) return;
+function spawnTypeParticle(t: TypeConfig) {
+  // Respect legacy overall cap and per-type cap
+  if (activeParticles.length >= Math.max(maxParticles, totalMaxParticles())) return;
+  if (activeCountForType(t.id) >= t.maxCount) return;
 
   const spawnR = THREE.MathUtils.randFloat(CORE_RADIUS + 25, CORE_RADIUS + 45);
   const dir = randomPointInSphere(1).normalize();
@@ -116,7 +204,8 @@ function spawnStreamParticle(color: number) {
   const p = getPooledParticle();
   if (!p) return;
   if (!p.parent) scene.add(p);
-  p.spawn(at, initialVel, color, THREE.MathUtils.lerp(0.9, 1.6, Math.random()) * sizeMultiplier);
+  const size = THREE.MathUtils.lerp(0.9, 1.6, Math.random()) * sizeMultiplier * t.sizeMult;
+  p.spawn(at, initialVel, t.color, size, t.texture, t.id);
   if (!activeParticles.includes(p)) activeParticles.push(p);
   // Micro pulse
   pulse = Math.min(0.35, pulse + 0.06);
@@ -135,8 +224,6 @@ const particleSizeValue = document.getElementById('particleSizeValue') as HTMLSp
 particleCountSlider?.addEventListener('input', (e) => {
   maxParticles = parseInt((e.target as HTMLInputElement).value);
   particleCountValue && (particleCountValue.textContent = maxParticles.toString());
-  // Shrink pool if needed (no dispose to preserve objects)
-  // Active particles will naturally recycle as they fade out.
 });
 
 spawnRateSlider?.addEventListener('input', (e) => {
@@ -156,6 +243,76 @@ backgroundToggle?.addEventListener('change', (e) => {
   body.style.backgroundColor = isWhiteBackground ? '#ffffff' : '#000000';
 });
 
+// Helpers for per-type UI
+function hexStringToNumber(hex: string): number {
+  return parseInt(hex.replace('#','0x'));
+}
+
+function updateActiveParticlesAppearance(typeId: number, opts: { color?: number, texture?: THREE.Texture | null }) {
+  for (const p of activeParticles) {
+    if (p.typeId === typeId) {
+      const mat = (p.material as THREE.PointsMaterial);
+      if (opts.color !== undefined) mat.color.setHex(opts.color);
+      if (opts.texture !== undefined) {
+        mat.map = opts.texture;
+        if (mat.map) mat.map.needsUpdate = true;
+      }
+    }
+  }
+}
+
+// Bind per-type controls if present
+for (const t of types) {
+  const idx = t.id;
+  const countSlider = document.getElementById(`type${idx}Count`) as HTMLInputElement | null;
+  const countValue = document.getElementById(`type${idx}CountValue`) as HTMLSpanElement | null;
+  const sizeSlider = document.getElementById(`type${idx}Size`) as HTMLInputElement | null;
+  const sizeValue = document.getElementById(`type${idx}SizeValue`) as HTMLSpanElement | null;
+  const colorInput = document.getElementById(`type${idx}Color`) as HTMLInputElement | null;
+  const shapeSelect = document.getElementById(`type${idx}Shape`) as HTMLSelectElement | null;
+
+  if (countSlider && countValue) {
+    countSlider.value = t.maxCount.toString();
+    countValue.textContent = t.maxCount.toString();
+    countSlider.addEventListener('input', (e) => {
+      t.maxCount = parseInt((e.target as HTMLInputElement).value);
+      countValue.textContent = t.maxCount.toString();
+    });
+  }
+
+  if (sizeSlider && sizeValue) {
+    sizeSlider.value = t.sizeMult.toString();
+    sizeValue.textContent = t.sizeMult.toFixed(1);
+    sizeSlider.addEventListener('input', (e) => {
+      t.sizeMult = parseFloat((e.target as HTMLInputElement).value);
+      sizeValue.textContent = t.sizeMult.toFixed(1);
+      // New spawns will use it; we keep existing sizes as-is for performance.
+    });
+  }
+
+  if (colorInput) {
+    // initialize color input as hex string
+    const hex = '#' + t.color.toString(16).padStart(6, '0');
+    colorInput.value = hex;
+    colorInput.addEventListener('input', (e) => {
+      const val = (e.target as HTMLInputElement).value;
+      const col = hexStringToNumber(val);
+      t.color = col;
+      updateActiveParticlesAppearance(t.id, { color: col });
+    });
+  }
+
+  if (shapeSelect) {
+    shapeSelect.value = t.shape;
+    shapeSelect.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value as ShapeName;
+      t.shape = val;
+      t.texture = makeShapeTexture(t.shape);
+      updateActiveParticlesAppearance(t.id, { texture: t.texture });
+    });
+  }
+}
+
 // Animation state
 let lastTime = performance.now();
 let lastSpawnTime = performance.now();
@@ -167,9 +324,9 @@ function animate() {
   const dt = Math.min(0.05, (now - lastTime) / 1000); // clamp dt to 50ms
   lastTime = now;
 
-  // Spawn 4 streams on schedule
+  // Spawn one particle per type on schedule
   if (now - lastSpawnTime > spawnRate) {
-    for (const c of STREAM_COLORS) spawnStreamParticle(c);
+    for (const t of types) spawnTypeParticle(t);
     lastSpawnTime = now;
   }
 
