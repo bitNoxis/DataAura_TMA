@@ -17,6 +17,10 @@ export class ParticleSystem {
   private lastSpawnTime: number = 0;
   private pulse: number = 0; // micro reaction effect
   
+  // Optional per-type spawn interval control (ms); null disables spawning for that type
+  private typeIntervals: Map<number, number | null> = new Map();
+  private lastSpawnByType: Map<number, number> = new Map();
+  
   constructor(
     configManager: ConfigManager, 
     textureGenerator: TextureGenerator,
@@ -34,13 +38,37 @@ export class ParticleSystem {
     this.sceneManager = sceneManager;
   }
   
+  // Configure per-type spawn intervals (ms). Use null to disable a type.
+  setTypeIntervals(intervals: Record<number, number | null>): void {
+    this.typeIntervals.clear();
+    this.lastSpawnByType.clear();
+    for (const key in intervals) {
+      const id = Number(key);
+      this.typeIntervals.set(id, intervals[id]!);
+      this.lastSpawnByType.set(id, 0);
+    }
+  }
+  
   private setupConfigListeners(): void {
     // Listen for particle system config changes
     this.configManager.onChange('particleSystem', () => {
-      // Configuration changed - could trigger pool resize, etc.
+      // Reset spawn timers so new spawn rates/limits apply immediately
+      this.lastSpawnTime = 0;
+      this.lastSpawnByType.clear();
+    });
+
+    // Listen for the particle types array being replaced (add/remove types)
+    this.configManager.onChange('particleTypes', () => {
+      // Re-register per-type listeners and reset timers for immediate effect
+      this.lastSpawnByType.clear();
+      this.configManager.get('particleTypes').forEach(type => {
+        this.configManager.onParticleTypeChange(type.id, (newConfig: ParticleTypeConfig) => {
+          this.updateParticleTypeAppearance(newConfig);
+        });
+      });
     });
     
-    // Listen for particle type changes
+    // Listen for particle type changes (initial registration)
     this.configManager.get('particleTypes').forEach(type => {
       this.configManager.onParticleTypeChange(type.id, (newConfig: ParticleTypeConfig) => {
         this.updateParticleTypeAppearance(newConfig);
@@ -90,9 +118,9 @@ export class ParticleSystem {
       return pooledParticle;
     }
     
-    // Create new if under cap
+    // Create new if under cap (respect global maxParticles as the authoritative cap)
     const systemConfig = this.configManager.get('particleSystem');
-    const poolCap = Math.max(systemConfig.maxParticles, this.getTotalMaxParticles());
+    const poolCap = systemConfig.maxParticles;
     
     if (this.particlePool.length < poolCap) {
       const newParticle = new Particle(this.centerAnchor, 1.0);
@@ -124,16 +152,17 @@ export class ParticleSystem {
   
   /**
    * Spawn a particle for a specific type
+   * @returns true if particle was successfully spawned, false otherwise
    */
-  private spawnParticle(typeConfig: ParticleTypeConfig): void {
+  private spawnParticle(typeConfig: ParticleTypeConfig): boolean {
     const systemConfig = this.configManager.get('particleSystem');
     
-    // Check limits
-    if (this.activeParticles.length >= Math.max(systemConfig.maxParticles, this.getTotalMaxParticles())) {
-      return;
+    // Check global limit only; per-type limits handled below
+    if (this.activeParticles.length >= systemConfig.maxParticles) {
+      return false;
     }
     if (this.getActiveCountForType(typeConfig.id) >= typeConfig.maxCount) {
-      return;
+      return false;
     }
     
     // Calculate spawn position
@@ -155,7 +184,7 @@ export class ParticleSystem {
     
     // Get particle from pool
     const particle = this.getPooledParticle();
-    if (!particle) return;
+    if (!particle) return false;
     
     // Add to scene if not already there
     if (!particle.parent && this.sceneManager) {
@@ -182,6 +211,8 @@ export class ParticleSystem {
     
     // Add micro pulse effect
     this.pulse = Math.min(0.35, this.pulse + 0.06);
+    
+    return true;
   }
   
   /**
@@ -191,12 +222,38 @@ export class ParticleSystem {
     const systemConfig = this.configManager.get('particleSystem');
     const particleTypes = this.configManager.get('particleTypes');
     
-    // Spawn particles on schedule
-    if (currentTime - this.lastSpawnTime > systemConfig.spawnRate) {
+    // Spawn particles per type using optional intervals; fallback to global spawnRate
+    if (this.typeIntervals.size > 0) {
       for (const typeConfig of particleTypes) {
-        this.spawnParticle(typeConfig);
+        const id = typeConfig.id;
+        const configured = this.typeIntervals.has(id);
+        const interval = this.typeIntervals.get(id);
+        if (configured && interval === null) {
+          continue; // disabled
+        }
+        const useInterval = configured && interval != null ? interval! : systemConfig.spawnRate;
+        const last = this.lastSpawnByType.get(id) ?? 0;
+        if (currentTime - last > useInterval) {
+          const spawned = this.spawnParticle(typeConfig);
+          // Only update timer if particle was actually spawned
+          if (spawned) {
+            this.lastSpawnByType.set(id, currentTime);
+          }
+        }
       }
-      this.lastSpawnTime = currentTime;
+    } else {
+      // Previous behavior: spawn all types on global schedule
+      if (currentTime - this.lastSpawnTime > systemConfig.spawnRate) {
+        let anySpawned = false;
+        for (const typeConfig of particleTypes) {
+          const spawned = this.spawnParticle(typeConfig);
+          if (spawned) anySpawned = true;
+        }
+        // Only update global timer if at least one particle was spawned
+        if (anySpawned) {
+          this.lastSpawnTime = currentTime;
+        }
+      }
     }
     
     // Update active particles and recycle dead ones
@@ -230,17 +287,29 @@ export class ParticleSystem {
   getStats(): {
     activeCount: number;
     poolSize: number;
-    typeBreakdown: { typeId: number; count: number }[];
+    typeBreakdown: { typeId: number; count: number; maxCount: number; interval: number | null; lastSpawn: number }[];
+    globalMaxParticles: number;
+    currentTime: number;
+    spawnRate: number;
   } {
+    const systemConfig = this.configManager.get('particleSystem');
+    const currentTime = performance.now();
+    
     const typeBreakdown = this.configManager.get('particleTypes').map(type => ({
       typeId: type.id,
-      count: this.getActiveCountForType(type.id)
+      count: this.getActiveCountForType(type.id),
+      maxCount: type.maxCount,
+      interval: this.typeIntervals.get(type.id) ?? systemConfig.spawnRate,
+      lastSpawn: this.lastSpawnByType.get(type.id) ?? 0
     }));
     
     return {
       activeCount: this.activeParticles.length,
       poolSize: this.particlePool.length,
-      typeBreakdown
+      typeBreakdown,
+      globalMaxParticles: systemConfig.maxParticles,
+      currentTime,
+      spawnRate: systemConfig.spawnRate
     };
   }
   

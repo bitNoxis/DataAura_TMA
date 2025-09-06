@@ -118,6 +118,12 @@ export class ConfigManager {
   
   set<K extends keyof AppConfig>(section: K, value: Partial<AppConfig[K]>): void {
     this.config[section] = { ...this.config[section], ...value };
+    
+    // Debug logging for particle system config changes
+    if (section === 'particleSystem') {
+      console.log(`[DEBUG] ConfigManager.set particleSystem:`, this.config[section]);
+    }
+    
     this.notifyListeners(`${section}`, this.config[section]);
   }
   

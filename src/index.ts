@@ -2,9 +2,40 @@
 // Clean, modular architecture with easy extensibility for AI and human developers
 
 import { DataAuraApp } from "./DataAuraApp";
+import { StepManager, Step } from "./ui/StepManager";
 
-// Initialize the application
-function initializeApp() {
+let app: DataAuraApp | null = null;
+let stepManager: StepManager;
+
+// Initialize the step manager and handle step transitions
+function initializeStepManager() {
+  stepManager = new StepManager();
+  
+  // Listen for step changes
+  stepManager.onStepChange((step: Step) => {
+    if (step === Step.VISUALIZATION) {
+      // Initialize Three.js application when reaching step 2
+      initializeVisualization();
+    } else if (step === Step.CONFIGURATION && app) {
+      // Stop the visualization when going back to configuration
+      app.stop();
+    }
+  });
+  
+  // Make step manager globally available
+  (window as any).stepManager = stepManager;
+  
+  console.log("StepManager initialized - Starting with configuration step");
+}
+
+// Initialize the Three.js visualization (called when reaching step 2)
+function initializeVisualization() {
+  if (app) {
+    // App already exists, just restart it
+    app.start();
+    return app;
+  }
+
   // Get the canvas element
   const canvasElement = document.getElementById("root") as HTMLCanvasElement;
   
@@ -13,29 +44,53 @@ function initializeApp() {
   }
   
   // Create and start the application
-  const app = new DataAuraApp(canvasElement);
+  app = new DataAuraApp(canvasElement);
   app.start();
   
   // Make app globally available for debugging and external access
   (window as any).dataAuraApp = app;
   
   // Log application info
-  console.log("DataAura initialized successfully");
+  console.log("DataAura visualization initialized successfully");
   console.log("Access the application via window.dataAuraApp for debugging");
-  
-  // Example of how to access systems for advanced usage:
-  // const systems = app.getSystems();
-  // console.log("Particle stats:", systems.particles.getStats());
   
   return app;
 }
 
+// Complete reset of the visualization - disposes old app and creates new one
+function resetVisualization() {
+  if (app) {
+    console.log("Disposing existing DataAura application for complete reset");
+    app.stop();
+    app.dispose();
+    app = null;
+    (window as any).dataAuraApp = null;
+  }
+  
+  // Create completely new app instance
+  return initializeVisualization();
+}
+
 // Initialize when DOM is ready
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initializeApp);
+  document.addEventListener('DOMContentLoaded', initializeStepManager);
 } else {
-  initializeApp();
+  initializeStepManager();
 }
+
+// Make reset function globally available
+(window as any).resetDataAura = () => {
+  // Reset session store to defaults
+  const { sessionStore } = require("./stores/SessionStore");
+  sessionStore.reset();
+  
+  // Reset visualization with completely new scene
+  if (stepManager && stepManager.isVisualizationStep()) {
+    resetVisualization();
+  }
+  
+  console.log("DataAura completely reset - new scene created");
+};
 
 // For development: add some helpful global functions
 if (process.env.NODE_ENV === 'development') {
@@ -44,6 +99,7 @@ if (process.env.NODE_ENV === 'development') {
     exportConfig: () => (window as any).dataAuraApp?.exportConfig(),
     resetToDefaults: () => (window as any).dataAuraApp?.resetToDefaults(),
     toggleNebula: () => (window as any).dataAuraApp?.toggleNebulaVisibility(),
+    completeReset: () => (window as any).resetDataAura(),
   };
   
   console.log("Development helpers available via window.dataAuraHelpers");

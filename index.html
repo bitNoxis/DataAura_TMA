@@ -134,6 +134,17 @@
   </head>
   <body>
     <canvas id="root"></canvas>
+
+    <!-- Time Progress Bar - Made Smaller -->
+    <div id="progressContainer" style="position:fixed;left:20px;right:20px;bottom:20px;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;z-index:1100;">
+      <div id="progressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#59e3ff,#ff6fa0);border-radius:2px;"></div>
+    </div>
+
+    <!-- Debug Overlay -->
+    <div id="debugOverlay" style="position:fixed;top:20px;right:20px;background:rgba(0,0,0,0.9);color:#00ff00;padding:15px;border-radius:8px;font-family:monospace;font-size:12px;z-index:1200;min-width:300px;max-height:80vh;overflow-y:auto;">
+      <div style="color:#ffffff;font-weight:bold;margin-bottom:10px;">DEBUG: Particle System</div>
+      <div id="debugContent">Loading...</div>
+    </div>
     
     <!-- Control Panel -->
     <div id="controls">
