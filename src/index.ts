@@ -3,6 +3,7 @@
 
 import { DataAuraApp } from "./DataAuraApp";
 import { StepManager, Step } from "./ui/StepManager";
+import { sessionStore } from "./stores/SessionStore";
 
 let app: DataAuraApp | null = null;
 let stepManager: StepManager;
@@ -81,15 +82,23 @@ if (document.readyState === 'loading') {
 // Make reset function globally available
 (window as any).resetDataAura = () => {
   // Reset session store to defaults
-  const { sessionStore } = require("./stores/SessionStore");
   sessionStore.reset();
-  
-  // Reset visualization with completely new scene
-  if (stepManager && stepManager.isVisualizationStep()) {
-    resetVisualization();
+
+  // Navigate back to configuration (Step 1) and reset the form UI
+  if (stepManager) {
+    stepManager.setStep(Step.CONFIGURATION);
+    stepManager.resetFormFromStore?.();
   }
-  
-  console.log("DataAura completely reset - new scene created");
+
+  // Stop and dispose visualization if running
+  if (app) {
+    try { app.stop(); } catch {}
+    try { app.dispose(); } catch {}
+    app = null;
+    (window as any).dataAuraApp = null;
+  }
+
+  console.log("DataAura reset: returned to Step 1 and settings restored to defaults");
 };
 
 // For development: add some helpful global functions

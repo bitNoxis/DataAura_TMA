@@ -316,6 +316,31 @@ export class StepManager {
           <div class="field"><label>Compression ×</label><input id="compressionDisplay" type="number" min="1"></div>
         </div>
       </div>
+
+      <div class="form-section">
+        <h3>Calculated Particles (debug)</h3>
+        <div class="row-3">
+          <div class="field"><label>GPS interval (ms)</label><span id="calc_gpsInterval">-</span></div>
+          <div class="field"><label>Trackers interval (ms)</label><span id="calc_trackersInterval">-</span></div>
+          <div class="field"><label>Telemetry interval (ms)</label><span id="calc_telemetryInterval">-</span></div>
+        </div>
+        <div class="row-3" style="margin-top:10px;">
+          <div class="field"><label>Steps interval (ms)</label><span id="calc_stepsInterval">-</span></div>
+          <div class="field"><label>Spawn rate (ms)</label><span id="calc_spawnRate">-</span></div>
+          <div class="field"><label>Compressed day (ms)</label><span id="calc_compressedDay">-</span></div>
+        </div>
+        <div class="row-3" style="margin-top:10px;">
+          <div class="field"><label>GPS max concurrent</label><span id="calc_maxGPS">-</span></div>
+          <div class="field"><label>Trackers max concurrent</label><span id="calc_maxTrackers">-</span></div>
+          <div class="field"><label>Telemetry max concurrent</label><span id="calc_maxTelemetry">-</span></div>
+        </div>
+        <div class="row-3" style="margin-top:10px;">
+          <div class="field"><label>Steps max concurrent</label><span id="calc_maxSteps">-</span></div>
+          <div class="field"><label>Total maxParticles</label><span id="calc_maxParticles">-</span></div>
+          <div class="field"><label>Reduced motion scale</label><span id="calc_motionScale">-</span></div>
+        </div>
+        <div class="hint" style="margin-top:8px;">Values mirror DataAuraApp.applySession for comparison with debug logs.</div>
+      </div>
     `;
 
     document.body.appendChild(container);
@@ -342,11 +367,11 @@ export class StepManager {
     });
 
     prevBtn?.addEventListener('click', () => {
-      this.previousStep();
+      (window as any).resetDataAura?.();
     });
 
     resetBtn?.addEventListener('click', () => {
-      if (confirm('Are you sure you want to completely reset DataAura? This will reset all settings and create a new visualization.')) {
+      if (confirm('Are you sure you want to reset and return to settings? This will reset all settings and return to Step 1.')) {
         (window as any).resetDataAura?.();
       }
     });
@@ -453,6 +478,57 @@ export class StepManager {
     return this.currentStep === Step.CONFIGURATION;
   }
 
+  public resetFormFromStore(): void {
+    // Reset manual edit flags
+    this.manualEdited = { gps: false, trackers: false, telemetry: false, steps: false };
+
+    const getEl = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const s = sessionStore.get().selections;
+
+    // Inputs from selections
+    const compressionSlider = getEl<HTMLInputElement>('compressionSlider');
+    const compressionDisplay = getEl<HTMLInputElement>('compressionDisplay');
+    const reducedMotion = getEl<HTMLInputElement>('reducedMotion');
+
+    const gpsMode = getEl<HTMLSelectElement>('gpsMode');
+    const sitesPerDay = getEl<HTMLInputElement>('sitesPerDay');
+    const blockingLevel = getEl<HTMLSelectElement>('blockingLevel');
+
+    const appsOpenedPerDay = getEl<HTMLInputElement>('appsOpenedPerDay');
+    const backgroundRefresh = getEl<HTMLSelectElement>('backgroundRefresh');
+
+    const wearableUse = getEl<HTMLSelectElement>('wearableUse');
+    const stepsInput = getEl<HTMLInputElement>('stepsInput');
+
+    // Set values based on store
+    if (compressionSlider) compressionSlider.value = String(s.compressionFactor);
+    if (compressionDisplay) compressionDisplay.value = String(s.compressionFactor);
+    if (reducedMotion) reducedMotion.checked = !!s.reducedMotion;
+
+    if (gpsMode) gpsMode.value = s.gpsMode;
+    if (sitesPerDay) sitesPerDay.value = String(s.sitesPerDay);
+    if (blockingLevel) blockingLevel.value = s.blockingLevel;
+
+    if (appsOpenedPerDay) appsOpenedPerDay.value = String(s.appsOpenedPerDay);
+    if (backgroundRefresh) backgroundRefresh.value = s.backgroundRefresh;
+
+    if (wearableUse) wearableUse.value = s.wearableUse;
+    if (stepsInput) {
+      if (s.stepsInput == null) stepsInput.value = '';
+      else stepsInput.value = String(s.stepsInput);
+    }
+
+    // Update labels and dependent fields
+    const sitesLbl = getEl<HTMLSpanElement>('sitesPerDayLabel');
+    if (sitesLbl && sitesPerDay) sitesLbl.textContent = String(sitesPerDay.value);
+    const appsLbl = getEl<HTMLSpanElement>('appsOpenedPerDayLabel');
+    if (appsLbl && appsOpenedPerDay) appsLbl.textContent = String(appsOpenedPerDay.value);
+
+    this.updateCompressionLabel();
+    this.updateInferencesAndReview();
+    this.updateCalculatedParticles();
+  }
+
   private bindFormEvents(): void {
     const getEl = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -494,6 +570,7 @@ export class StepManager {
       sessionStore.updateSelections({ compressionFactor: factor });
       compressionDisplay.value = String(factor);
       this.updateCompressionLabel();
+      this.updateCalculatedParticles();
     });
 
     compressionDisplay.addEventListener('input', () => {
@@ -501,10 +578,12 @@ export class StepManager {
       sessionStore.updateSelections({ compressionFactor: factor });
       compressionSlider.value = String(factor);
       this.updateCompressionLabel();
+      this.updateCalculatedParticles();
     });
 
     reducedMotion.addEventListener('change', () => {
       sessionStore.updateSelections({ reducedMotion: reducedMotion.checked });
+      this.updateCalculatedParticles();
     });
 
     gpsMode.addEventListener('change', () => {
@@ -551,21 +630,25 @@ export class StepManager {
       this.manualEdited.gps = true;
       const val = Math.max(0, parseInt(gpsPerDay.value, 10) || 0);
       sessionStore.updateInferred({ gpsPerDay: val });
+      this.updateCalculatedParticles();
     });
     trackersPerDay.addEventListener('input', () => {
       this.manualEdited.trackers = true;
       const val = Math.max(0, parseInt(trackersPerDay.value, 10) || 0);
       sessionStore.updateInferred({ trackersPerDay: val });
+      this.updateCalculatedParticles();
     });
     telemetryPerDay.addEventListener('input', () => {
       this.manualEdited.telemetry = true;
       const val = Math.max(0, parseInt(telemetryPerDay.value, 10) || 0);
       sessionStore.updateInferred({ telemetryPerDay: val });
+      this.updateCalculatedParticles();
     });
     stepsPerDay.addEventListener('input', () => {
       this.manualEdited.steps = true;
       const val = Math.max(0, parseInt(stepsPerDay.value, 10) || 0);
       sessionStore.updateInferred({ stepsPerDay: val });
+      this.updateCalculatedParticles();
     });
   }
 
@@ -621,6 +704,61 @@ export class StepManager {
     const appsLbl = document.getElementById('appsOpenedPerDayLabel');
     if (appsLbl) appsLbl.textContent = String(sel.appsOpenedPerDay);
     this.updateCompressionLabel();
+
+    // Update calculated particle values
+    this.updateCalculatedParticles();
+  }
+
+  private updateCalculatedParticles(): void {
+    const st = sessionStore.get();
+    const sel = st.selections;
+    const inf = st.inferred;
+
+    // Compute intervals from current inferred + compression locally (do not mutate store here)
+    const iv = computeIntervals(inf, sel.compressionFactor);
+
+    const scale = sel.reducedMotion ? 1.8 : 1.0;
+    const lifetimeMs = sel.reducedMotion ? 6000 : 8000;
+    const scaled = (ms: number | null) => (ms == null ? null : Math.round(ms * scale));
+
+    const gpsI = scaled(iv.gpsIntervalMs);
+    const trkI = scaled(iv.trackersIntervalMs);
+    const telI = scaled(iv.telemetryIntervalMs);
+    const stpI = scaled(iv.stepsIntervalMs);
+
+    const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+    const maxFor = (ms: number | null) => (ms == null ? 0 : clamp(Math.ceil(lifetimeMs / Math.max(1, ms)), 0, 10000));
+
+    const maxGPS = maxFor(gpsI);
+    const maxTrackers = maxFor(trkI);
+    const maxTelemetry = maxFor(telI);
+    const maxSteps = maxFor(stpI);
+
+    const nonNull = [gpsI, trkI, telI, stpI].filter((v): v is number => v != null && isFinite(v));
+    const spawnRate = nonNull.length > 0 ? Math.max(1, Math.min(...nonNull)) : null;
+
+    const sum = maxGPS + maxTrackers + maxTelemetry + maxSteps;
+    const maxParticles = clamp(sum + 500, 0, 10000);
+
+    const setText = (id: string, v: number | string | null) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v == null ? '-' : String(v);
+    };
+
+    setText('calc_gpsInterval', gpsI);
+    setText('calc_trackersInterval', trkI);
+    setText('calc_telemetryInterval', telI);
+    setText('calc_stepsInterval', stpI);
+
+    setText('calc_maxGPS', maxGPS);
+    setText('calc_maxTrackers', maxTrackers);
+    setText('calc_maxTelemetry', maxTelemetry);
+    setText('calc_maxSteps', maxSteps);
+
+    setText('calc_spawnRate', spawnRate);
+    setText('calc_maxParticles', maxParticles);
+    setText('calc_compressedDay', iv.compressedDayMs);
+    setText('calc_motionScale', sel.reducedMotion ? '1.8 (reduced)' : '1.0 (normal)');
   }
 
   private handleContinue(): void {
