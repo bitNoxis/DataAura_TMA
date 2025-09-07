@@ -95,17 +95,15 @@ export class DataAuraApp {
     };
     this.particleSystem.setTypeIntervals(typeIntervals);
 
-    // Compute per-type maxCount based on expected concurrent particles
-    const lifetimeMs = sel.reducedMotion ? 6000 : 8000;
+    // Compute per-type maxCount based on daily events (fixed regardless of time compression)
+    // This ensures maxParticles stays constant - only timing changes, not particle count
     const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-    // Allow very high concurrent counts (up to 10,000 per type)
-    const maxFor = (ms: number | null) => ms == null ? 0 : clamp(Math.ceil(lifetimeMs / Math.max(1, ms)), 0, 10000);
-
+    
     const typeMaxCounts = [
-      maxFor(typeIntervals[0]),
-      maxFor(typeIntervals[1]),
-      maxFor(typeIntervals[2]),
-      maxFor(typeIntervals[3]),
+      clamp(state.inferred.gpsPerDay, 0, 10000),        // GPS events per day
+      clamp(state.inferred.trackersPerDay, 0, 10000),   // Tracker events per day  
+      clamp(state.inferred.telemetryPerDay, 0, 10000),  // Telemetry events per day
+      clamp(state.inferred.stepsPerDay, 0, 10000),      // Steps per day
     ];
 
     // Update particle type configs
@@ -204,9 +202,6 @@ export class DataAuraApp {
     const pulseIntensity = this.particleSystem.getPulse();
     this.nebulaSystem.update(currentTime, pulseIntensity);
 
-    // Update time progress UI
-    this.updateProgress(deltaTime);
-
     // Update debug display
     this.updateDebugDisplay();
   }
@@ -263,15 +258,6 @@ export class DataAuraApp {
         </div>
       `;
     });
-
-    // Add session info
-    html += `
-      <div style="color:#888;margin-top:10px;font-size:10px;">
-        Compression: ${sessionState.selections.compressionFactor}x<br>
-        Day length: ${(sessionState.intervals.compressedDayMs / 1000).toFixed(1)}s<br>
-        Progress: ${((this.progressMs / sessionState.intervals.compressedDayMs) * 100).toFixed(1)}%
-      </div>
-    `;
 
     this.debugEl.innerHTML = html;
   }

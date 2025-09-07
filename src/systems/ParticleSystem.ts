@@ -20,6 +20,8 @@ export class ParticleSystem {
   // Optional per-type spawn interval control (ms); null disables spawning for that type
   private typeIntervals: Map<number, number | null> = new Map();
   private lastSpawnByType: Map<number, number> = new Map();
+  // Round-robin index to distribute spawns across types deterministically
+  private rrIndex: number = 0;
   
   constructor(
     configManager: ConfigManager, 
@@ -161,9 +163,13 @@ export class ParticleSystem {
     if (this.activeParticles.length >= systemConfig.maxParticles) {
       return false;
     }
-    if (this.getActiveCountForType(typeConfig.id) >= typeConfig.maxCount) {
-      return false;
-    }
+    // Note: per-type maxCount is intentionally not enforced here to allow
+    // the system to reliably reach the global maxParticles target. This keeps
+    // spawning deterministic and avoids under-filling when per-type caps sum
+    // to less than the global cap.
+    // if (this.getActiveCountForType(typeConfig.id) >= typeConfig.maxCount) {
+    //   return false;
+    // }
     
     // Calculate spawn position
     const spawnRadius = THREE.MathUtils.randFloat(
@@ -221,41 +227,51 @@ export class ParticleSystem {
   update(deltaTime: number, currentTime: number): void {
     const systemConfig = this.configManager.get('particleSystem');
     const particleTypes = this.configManager.get('particleTypes');
-    
-    // Spawn particles per type using optional intervals; fallback to global spawnRate
+
+    // Time-based spawning that respects calculated intervals from session settings
     if (this.typeIntervals.size > 0) {
+      // Use per-type intervals calculated from session data
       for (const typeConfig of particleTypes) {
         const id = typeConfig.id;
         const configured = this.typeIntervals.has(id);
         const interval = this.typeIntervals.get(id);
+        
+        // Skip disabled types (null interval)
         if (configured && interval === null) {
-          continue; // disabled
+          continue;
         }
-        const useInterval = configured && interval != null ? interval! : systemConfig.spawnRate;
-        const last = this.lastSpawnByType.get(id) ?? 0;
-        if (currentTime - last > useInterval) {
-          const spawned = this.spawnParticle(typeConfig);
-          // Only update timer if particle was actually spawned
-          if (spawned) {
-            this.lastSpawnByType.set(id, currentTime);
+        
+        // Use configured interval or fallback to global spawn rate
+        const useInterval = configured && interval != null ? interval : systemConfig.spawnRate;
+        const lastSpawn = this.lastSpawnByType.get(id) ?? 0;
+        
+        // Check if enough time has passed for this type
+        if (currentTime - lastSpawn >= useInterval) {
+          // Respect global particle limit
+          if (this.activeParticles.length < systemConfig.maxParticles) {
+            const spawned = this.spawnParticle(typeConfig);
+            if (spawned) {
+              this.lastSpawnByType.set(id, currentTime);
+            }
           }
         }
       }
     } else {
-      // Previous behavior: spawn all types on global schedule
-      if (currentTime - this.lastSpawnTime > systemConfig.spawnRate) {
+      // Fallback: spawn all types on global schedule (for backward compatibility)
+      if (currentTime - this.lastSpawnTime >= systemConfig.spawnRate) {
         let anySpawned = false;
         for (const typeConfig of particleTypes) {
-          const spawned = this.spawnParticle(typeConfig);
-          if (spawned) anySpawned = true;
+          if (this.activeParticles.length < systemConfig.maxParticles) {
+            const spawned = this.spawnParticle(typeConfig);
+            if (spawned) anySpawned = true;
+          }
         }
-        // Only update global timer if at least one particle was spawned
         if (anySpawned) {
           this.lastSpawnTime = currentTime;
         }
       }
     }
-    
+
     // Update active particles and recycle dead ones
     for (let i = this.activeParticles.length - 1; i >= 0; i--) {
       const particle = this.activeParticles[i];

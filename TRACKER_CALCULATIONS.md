@@ -81,24 +81,25 @@ if (selections.stepsInput != null) {
 
 ## MaxParticles Calculation
 
-The final maxParticles is calculated in `applySession()`:
+The final maxParticles is calculated in `applySession()` based on daily events:
 
 ```typescript
-// Calculate concurrent particles for each type
-const lifetimeMs = sel.reducedMotion ? 6000 : 8000;
-const maxFor = (ms: number | null) => 
-  ms == null ? 0 : clamp(Math.ceil(lifetimeMs / Math.max(1, ms)), 0, 10000);
+// Calculate max particles based on daily events (fixed regardless of time compression)
+// This ensures maxParticles stays constant - only timing changes, not particle count
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 const typeMaxCounts = [
-  maxFor(typeIntervals[0]), // GPS
-  maxFor(typeIntervals[1]), // Trackers  
-  maxFor(typeIntervals[2]), // Telemetry
-  maxFor(typeIntervals[3]), // Steps
+  clamp(state.inferred.gpsPerDay, 0, 10000),        // GPS events per day
+  clamp(state.inferred.trackersPerDay, 0, 10000),   // Tracker events per day  
+  clamp(state.inferred.telemetryPerDay, 0, 10000),  // Telemetry events per day
+  clamp(state.inferred.stepsPerDay, 0, 10000),      // Steps per day
 ];
 
 const sum = typeMaxCounts.reduce((a, b) => a + b, 0);
 const maxParticles = clamp(sum + 500, 0, 10000); // +500 buffer
 ```
+
+**Key Change:** MaxParticles now represents the total daily events for each stream, ensuring that changing time compression only affects timing, not the total number of particles displayed.
 
 ## Debug Log Analysis
 
