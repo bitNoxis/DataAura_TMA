@@ -131,10 +131,19 @@
 
       /* Ambient micro-animations */
       @keyframes pulseDots { 0%, 100% { transform: scale(0.85); opacity: 0.6; } 50% { transform: scale(1.1); opacity: 1.0; } }
+      
+      /* Loading animations for transition overlay */
+      @keyframes dataRotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      @keyframes dataPulse { 
+        0%, 100% { opacity: 0; transform: scale(0.8); } 
+        50% { opacity: 1; transform: scale(1.2); } 
+      }
+      
       @media (prefers-reduced-motion: reduce) {
         #transitionOverlay .dot { animation: none !important; opacity: 0.8; }
         #progressBar { transition: none; }
         .btn, .glass { transition: none !important; }
+        .loader-ring, .loader-dots > div { animation: none !important; opacity: 0.8; }
       }
       /* Disable ripple animation in the transition (preloader) overlay */
       #transitionOverlay .mini-steps::before, #transitionOverlay .mini-steps::after {
@@ -142,6 +151,12 @@
         opacity: 0.9;
         transform: scale(1.1);
       }
+      /* Disable GPS pulse animation in the transition (preloader) overlay */
+      #transitionOverlay .mini-gps::after {
+        animation: none !important;
+      }
+      /* Hide fitness ring icon in the transition (preloader) overlay */
+      #transitionOverlay .mini-steps { display: none !important; }
     </style>
   </head>
   <body>
@@ -165,8 +180,20 @@
     </div>
 
     <!-- Transition Overlay (Recap) -->
-    <div id="transitionOverlay" style="display:none;position:fixed;inset:0;z-index:3500;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);backdrop-filter: blur(2px);">
-      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;color:#e0f7fa;font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;text-align:center;padding:12px 16px;">
+    <div id="transitionOverlay" style="display:none;position:fixed;inset:0;z-index:3500;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px;color:#e0f7fa;font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;text-align:center;padding:12px 16px;">
+        
+        <!-- Loading animation -->
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;background:#000;padding:12px 20px;border-radius:12px;">
+          <div class="data-loader" style="width:40px;height:40px;position:relative;">
+            <div class="loader-ring" style="position:absolute;inset:0;border:3px solid rgba(89,227,255,0.15);border-top:3px solid var(--accent);border-radius:50%;animation:dataRotate 2s linear infinite;"></div>
+            <div class="loader-dots" style="position:absolute;inset:6px;display:flex;align-items:center;justify-content:center;">
+              <div style="width:5px;height:5px;background:var(--accent);border-radius:50%;opacity:0;animation:dataPulse 2s ease-in-out infinite;"></div>
+            </div>
+          </div>
+          <div style="font-size:16px;opacity:0.9;letter-spacing:0.3px;font-weight:500;">Generating visualization...</div>
+        </div>
+
         <div style="font-size:16px;opacity:0.92;">Your answers become particles:</div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center;">
           <div style="display:flex;align-items:center;gap:8px;">
@@ -189,6 +216,12 @@
             <span style="opacity:0.9;">Pink = Fitness</span>
             <span class="mini mini-steps" aria-hidden="true" style="display:inline-block;width:36px;height:24px;position:relative;"></span>
           </div>
+        </div>
+        
+        <!-- Navigation tip -->
+        <div style="font-size:15px;opacity:0.85;margin-top:16px;max-width:400px;line-height:1.5;font-weight:500;letter-spacing:0.2px;">
+          <div style="margin-bottom:6px;">🖱️ Click and drag to move around the scene</div>
+          <div style="font-size:13px;opacity:0.8;">Scroll wheel to zoom in and out</div>
         </div>
       </div>
     </div>
@@ -217,7 +250,7 @@
             <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:8px;">
               <span style="display:inline-block; width:12px; height:12px; border-radius:3px; background:var(--trackers);"></span>
               <div>
-                <div style="font-weight:600; font-size:13px; color:#ffd9f6;">Trackers — Magenta Bars</div>
+                <div style="font-weight:600; font-size:13px; color:#ffd9f6;">Trackers — Magenta Squares</div>
                 <div style="font-size:12px; color:#b7c5cc;">Average users encounter ~88 web trackers daily; many apps embed ~6 trackers each (D’Ambra 2022; AppCensus 2020).</div>
               </div>
             </div>

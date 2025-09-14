@@ -48,12 +48,12 @@ const defaultInferred = {
   stepsPerDay: 7000,
 };
 
-const defaultIntervals = computeIntervals(defaultInferred, 720);
+const defaultIntervals = computeIntervals(defaultInferred, 1440);
 
 // Defaults aligning with requirements
 const DEFAULT_STATE: SessionState = {
   selections: {
-    compressionFactor: 720,
+    compressionFactor: 1440,
     gpsMode: 'unknown',
     sitesPerDay: 20,
     blockingLevel: 'some',

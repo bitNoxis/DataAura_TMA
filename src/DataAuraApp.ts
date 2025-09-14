@@ -90,7 +90,7 @@ export class DataAuraApp {
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;">
                   <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--trackers);"></span>
-                  <span>Magenta — Tracker bars: <strong>${t[1]||0}</strong></span>
+                  <span>Magenta — Tracker squares: <strong>${t[1]||0}</strong></span>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;">
                   <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--telemetry);"></span>

@@ -221,7 +221,7 @@ export class StepManager {
       #customization-form.fade-out { opacity: 0; }
       #customization-form h3 { margin: 0 0 10px 0; }
       .form-section { margin-bottom: 14px; padding: 10px; background: rgba(255,255,255,0.03); border-radius: 8px; }
-      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+      .row { display: grid; grid-template-columns: 1fr; gap: 12px; }
       .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
       .field { display: flex; flex-direction: column; gap: 6px; }
       .field label { font-size: 13px; color: #ccc; }
@@ -246,7 +246,7 @@ export class StepManager {
         top: 50%; left: 50%;
         transform: translate(-50%, -50%) scale(var(--form-scale, 1));
         transform-origin: center;
-        width: min(1400px, calc(100vw - 48px));
+        width: min(900px, calc(100vw - 48px));
         overflow: hidden;
         background: var(--glass);
         backdrop-filter: blur(18px) saturate(1.35);
@@ -254,17 +254,19 @@ export class StepManager {
         color: var(--text-0);
         border: 1px solid var(--stroke);
         border-radius: 16px;
-        padding: 18px 18px 14px 18px;
+        padding: 16px 16px 12px 16px;
         box-shadow: 0 26px 80px rgba(0,0,0,0.55);
       }
       #customization-form h3 { margin: 0 0 8px 0; font-weight: 700; }
-      .form-section { margin-bottom: 12px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); }
-      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+      .form-section { margin-bottom: 24px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 14px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+      .row { display: grid; grid-template-columns: 1fr; gap: 12px; }
       .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-      .field { display: flex; flex-direction: column; gap: 6px; }
-      .field label { font-size: 13px; color: var(--text-1); }
+      .field { display: flex; flex-direction: column; gap: 8px; }
+      .field label { font-size: 14px; color: var(--text-0); font-weight: 600; letter-spacing: 0.2px; }
       .review input, select, input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #1f2530; background: #0e1116; color: var(--text-0); }
-      .hint { font-size: 12px; color: var(--muted); }
+      .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+      .hint.description { font-size: 13px; color: var(--text-1); opacity: 0.9; }
+      .hint.mapping { font-weight: 500; color: var(--accent); opacity: 0.95; }
 
       /* Ensure no scrollbars in configuration step */
       body.step-1 { overflow: hidden; }
@@ -285,8 +287,8 @@ export class StepManager {
     stylesWizard.textContent = `
       .w-dot { width: 10px; height: 10px; border-radius: 999px; display:inline-block; background:#1b1f25; box-shadow: inset 0 0 0 1px #243140; }
       .w-dot.active { background: radial-gradient(120% 120% at 50% 30%, rgba(89,227,255,0.6), rgba(27,31,37,1)); box-shadow: 0 0 10px rgba(89,227,255,0.5), inset 0 0 0 1px rgba(89,227,255,0.7); }
-      #customization-form .step { opacity: 1; transform: translateY(0); transition: opacity .22s ease, transform .22s ease; }
-      #customization-form .step[aria-hidden="true"] { opacity: 0; transform: translateY(4px); pointer-events: none; }
+      #customization-form .step { opacity: 1; transform: translateY(0); transition: opacity .3s ease, transform .3s ease; }
+      #customization-form .step[aria-hidden="true"] { opacity: 0; transform: translateY(8px); pointer-events: none; }
       #customization-form .row > * { min-width: 0; }
       #customization-form input, #customization-form select { max-width: 100%; box-sizing: border-box; }
       /* Remove number input spinners to avoid size jumps */
@@ -382,20 +384,10 @@ export class StepManager {
       .mini, .mini-preview { position: relative; display:inline-flex; align-items:center; justify-content:center; }
       .mini-preview { width: 72px; height: 48px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.02); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02); }
       .mini-gps, .mini-trackers, .mini-telemetry, .mini-steps { position: relative; }
-      .mini-gps::before { content:''; width: 10px; height: 10px; border-radius: 50%; background: var(--gps); box-shadow: 0 0 10px rgba(89,227,255,0.6); }
-      .mini-gps::after { content:''; position:absolute; width: 10px; height:10px; border-radius:50%; box-shadow: 0 0 0 0 rgba(89,227,255,0.45); animation: miniPulse 1.6s ease-in-out infinite; }
-      @keyframes miniPulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(89,227,255,0.5); opacity: 0.8; } 100% { transform: scale(2.2); box-shadow: 0 0 0 14px rgba(89,227,255,0); opacity: 0; } }
-      .mini-trackers::before { content:''; width: 6px; height: 12px; background: var(--trackers); border-radius: 2px; box-shadow: 0 0 10px rgba(255,77,227,0.45); animation: barRise 1.2s ease-in-out infinite; transform-origin: bottom center; }
-      @keyframes barRise { 0%, 100% { transform: scaleY(0.5); opacity: 0.8; } 50% { transform: scaleY(1.3); opacity: 1; } }
-      .mini-telemetry::before { content:''; width: 18px; height: 18px; border-radius:50%; background: var(--telemetry); filter: blur(3px); opacity: 0.65; animation: hazeBreath 2s ease-in-out infinite; }
-      @keyframes hazeBreath { 0%,100% { transform: scale(0.9); opacity: 0.55; } 50% { transform: scale(1.1); opacity: 0.8; } }
-      .mini-steps::before, .mini-steps::after { content:''; position:absolute; width: 12px; height: 12px; border-radius:50%; border: 2px solid rgba(255,111,160,0.7); }
-      .mini-steps::before { animation: rippleWave 1.8s ease-out infinite; }
-      .mini-steps::after { animation: rippleWave 1.8s 0.45s ease-out infinite; }
-      @keyframes rippleWave { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
-      @media (prefers-reduced-motion: reduce) {
-        .mini-gps::after, .mini-trackers::before, .mini-telemetry::before, .mini-steps::before, .mini-steps::after { animation: none !important; }
-      }
+      .mini-gps::before { content:''; width: 10px; height: 10px; border-radius: 50%; background: var(--gps); }
+      .mini-trackers::before { content:''; width: 12px; height: 12px; background: var(--trackers); border-radius: 3px; }
+      .mini-telemetry::before { content:''; width: 18px; height: 18px; border-radius:50%; background: var(--telemetry); filter: blur(3px); opacity: 0.65; }
+      .mini-steps::before { content:''; position:absolute; width: 12px; height: 12px; border-radius:50%; border: 2px solid rgba(255,111,160,0.7); }
     `;
     document.head.appendChild(stylesMini);
 
@@ -423,115 +415,120 @@ export class StepManager {
       </div>
 
       <div class="form-section step" data-step="0">
-        <h3>Time Compression</h3>
+        <h3>Temporal Compression</h3>
         <div class="row">
           <div class="field">
-            <label for="compressionSlider">Compress 24 hours to on-screen time</label>
-            <input id="compressionSlider" type="range" min="24" max="2880" step="1" value="${s.compressionFactor}">
-            <div class="hint">Current: <span id="compressionLabel"></span></div>
-            <div class="hint">You are watching 24 hours of your data life compressed into the selected time.</div>
+            <label for="compressionSlider">Digital Day Duration</label>
+            <input id="compressionSlider" type="range" min="144" max="2880" step="1" value="${s.compressionFactor}">
+            <div class="hint">Compression: <span id="compressionLabel"></span></div>
+            <div class="hint description">Your 24-hour digital footprint will be visualized as an accelerated temporal flow, condensing a full day of data transmission into this viewing window.</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="1" style="display:none;">
-        <h3>GPS</h3>
+        <h3>Location Services</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="gpsMode">Is location on most of the day?</label>
+            <label for="gpsMode">Location Tracking Frequency</label>
             <select id="gpsMode">
-              <option value="always">Always</option>
-              <option value="navigating">Only when navigating</option>
-              <option value="off">Off</option>
-              <option value="unknown">I don't know</option>
+              <option value="always">Continuous tracking</option>
+              <option value="navigating">Navigation-only</option>
+              <option value="off">Disabled</option>
+              <option value="unknown">Uncertain</option>
             </select>
-            <div class="hint mapping">More GPS = more cyan pulses.</div>
+            <div class="hint description">Location services create continuous spatial data streams through coordinate transmissions to mapping services, app analytics, and system logs.</div>
+            <div class="hint mapping">Manifests as cyan pulse clusters</div>
           </div>
           <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
             <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
               <span class="mini mini-gps" style="width:32px;height:22px;"></span>
             </div>
-            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
+            <div class="hint">Visual representation in the data field</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="2" style="display:none;">
-        <h3>Trackers</h3>
+        <h3>Surveillance Networks</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="sitesPerDay">How many sites/apps per day?</label>
+            <label for="sitesPerDay">Daily Digital Interactions</label>
             <input id="sitesPerDay" type="range" min="0" max="200" step="1" value="${s.sitesPerDay}">
-            <div class="hint"><span id="sitesPerDayLabel"></span> per day</div>
-            <div class="hint mapping">More trackers = more magenta bars.</div>
+            <div class="hint"><span id="sitesPerDayLabel"></span> sites/apps per day</div>
+            <div class="hint description">Each website and application embeds multiple tracking mechanisms that monitor behavioral patterns, creating invisible data profiles.</div>
           </div>
           <div class="field">
-            <label for="blockingLevel">Ad/tracker blocking?</label>
+            <label for="blockingLevel">Privacy Protection Level</label>
             <select id="blockingLevel">
-              <option value="none">None</option>
-              <option value="some">Some</option>
-              <option value="strict">Strict</option>
-              <option value="unknown">I don't know</option>
+              <option value="none">Unprotected</option>
+              <option value="some">Basic filtering</option>
+              <option value="strict">Enhanced privacy</option>
+              <option value="unknown">Uncertain</option>
             </select>
-            <div class="hint">Stronger blocking lowers their frequency.</div>
+            <div class="hint description">Blocking mechanisms reduce but cannot eliminate the pervasive nature of digital surveillance infrastructure.</div>
+            <div class="hint mapping">Rendered as magenta geometric forms</div>
           </div>
           <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
             <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
               <span class="mini mini-trackers" style="width:10px;height:26px;"></span>
             </div>
-            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
+            <div class="hint">Tracking signature visualization</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="3" style="display:none;">
-        <h3>App telemetry</h3>
+        <h3>Application Telemetry</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="appsOpenedPerDay">How many apps do you open per day?</label>
+            <label for="appsOpenedPerDay">Application Usage Frequency</label>
             <input id="appsOpenedPerDay" type="range" min="0" max="200" step="1" value="${s.appsOpenedPerDay}">
-            <div class="hint"><span id="appsOpenedPerDayLabel"></span> per day</div>
-            <div class="hint mapping">More app use = more violet haze.</div>
+            <div class="hint"><span id="appsOpenedPerDayLabel"></span> applications per day</div>
+            <div class="hint description">Every application interaction generates telemetry packets containing usage metrics, performance data, and behavioral analytics transmitted to remote servers.</div>
           </div>
           <div class="field">
-            <label for="backgroundRefresh">Background refresh allowed?</label>
+            <label for="backgroundRefresh">Background Data Processing</label>
             <select id="backgroundRefresh">
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-              <option value="unknown">I don't know</option>
+              <option value="yes">Enabled</option>
+              <option value="no">Restricted</option>
+              <option value="unknown">Uncertain</option>
             </select>
+            <div class="hint description">Background processes continuously harvest device state, location changes, and ambient data even when applications appear inactive.</div>
+            <div class="hint mapping">Visualized as violet atmospheric disturbances</div>
           </div>
           <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
             <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
               <span class="mini mini-telemetry" style="width:26px;height:26px;"></span>
             </div>
-            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
+            <div class="hint">Telemetry field representation</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="4" style="display:none;">
-        <h3>Fitness</h3>
+        <h3>Biometric Monitoring</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="wearableUse">Do you wear a smartwatch/band daily?</label>
+            <label for="wearableUse">Wearable Device Integration</label>
             <select id="wearableUse">
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-              <option value="unknown">I don't know</option>
+              <option value="yes">Active monitoring</option>
+              <option value="no">No wearables</option>
+              <option value="unknown">Uncertain</option>
             </select>
-            <div class="hint mapping">More steps = more pink ripples (1 ripple ≈ 10 steps).</div>
+            <div class="hint description">Wearable devices create continuous biometric data streams, tracking movement patterns, heart rate, sleep cycles, and spatial displacement.</div>
           </div>
           <div class="field">
-            <label for="stepsInput">Typical steps/day? (optional)</label>
-            <input id="stepsInput" type="number" min="0" max="40000" step="100" placeholder="Leave empty to infer" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
-            <div class="hint">Leave steps blank to let the system infer a typical value.</div>
+            <label for="stepsInput">Daily Movement Data (optional)</label>
+            <input id="stepsInput" type="number" min="0" max="40000" step="100" placeholder="Auto-calculated if empty" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
+            <div class="hint description">Physical movement generates quantified self-data that feeds into health algorithms and behavioral prediction models.</div>
+            <div class="hint mapping">Manifests as pink radial emissions (10:1 compression)</div>
           </div>
           <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
             <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
               <span class="mini mini-steps" style="width:26px;height:26px;"></span>
             </div>
-            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
+            <div class="hint">Biometric data visualization</div>
           </div>
         </div>
       </div>
@@ -785,6 +782,9 @@ export class StepManager {
   public resetFormFromStore(): void {
     // Reset manual edit flags
     this.manualEdited = { gps: false, trackers: false, telemetry: false, steps: false };
+    
+    // Reset form step to beginning
+    this.setFormStep(0);
 
     const getEl = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
     const s = sessionStore.get().selections;

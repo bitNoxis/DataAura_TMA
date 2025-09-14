@@ -41,14 +41,14 @@ function initializeStepManager() {
       // Show a brief transition for immersion, respecting reduced motion
       const reduced = sessionStore.get().selections.reducedMotion;
       showTransitionOverlay();
-      const delay = reduced ? 800 : 2200;
-      // Show gear and timeline
-      if (gear) gear.style.display = 'flex';
-      if (progCont) progCont.style.display = 'block';
+      const delay = reduced ? 800 : 6200;
       // Start visualization only after loading animation completes
       window.setTimeout(() => {
         initializeVisualization();
         hideTransitionOverlay();
+        // Show gear and timeline only after transition is complete
+        if (gear) gear.style.display = 'flex';
+        if (progCont) progCont.style.display = 'block';
       }, delay);
     } else if (step === Step.CONFIGURATION) {
       // Stop the visualization when going back to configuration and hide any overlays
