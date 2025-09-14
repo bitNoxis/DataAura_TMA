@@ -41,7 +41,7 @@ function initializeStepManager() {
       // Show a brief transition for immersion, respecting reduced motion
       const reduced = sessionStore.get().selections.reducedMotion;
       showTransitionOverlay();
-      const delay = reduced ? 400 : 1800;
+      const delay = reduced ? 800 : 2200;
       // Show gear and timeline
       if (gear) gear.style.display = 'flex';
       if (progCont) progCont.style.display = 'block';

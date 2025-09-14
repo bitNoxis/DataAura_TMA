@@ -354,6 +354,51 @@ export class StepManager {
     `;
     document.head.appendChild(stylesRange);
 
+    // Actions layout and mobile spacing styles
+    const stylesActions = document.createElement('style');
+    stylesActions.textContent = `
+      /* Wizard action bar layout */
+      #customization-form .form-actions { padding-top: 6px; }
+      #customization-form .actions-left { display:flex; gap: 8px; align-items:center; }
+      #customization-form .actions-right { display:flex; gap: 12px; align-items:center; justify-content:flex-end; }
+
+      /* Make Next more prominent vs Back */
+      #customization-form #wizardNext.btn-primary { filter: drop-shadow(0 0 10px rgba(89,227,255,0.35)); }
+      #customization-form #wizardBack.btn-ghost:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.25); transform: translateY(-0.5px); }
+
+      /* De-emphasize Reset visually */
+      #customization-form #resetFromFormBtn.btn-ghost { opacity: 0.82; }
+      #customization-form #resetFromFormBtn.btn-ghost:hover { opacity: 1; }
+
+      /* Increase hit separation on small screens */
+      @media (max-width: 640px) { #customization-form .actions-right { gap: 18px; } }
+      @media (max-width: 480px) { #customization-form .actions-right { gap: 22px; } }
+    `;
+    document.head.appendChild(stylesActions);
+
+    // Tiny preview animations and visuals (reduced-motion aware)
+    const stylesMini = document.createElement('style');
+    stylesMini.textContent = `
+      .mini, .mini-preview { position: relative; display:inline-flex; align-items:center; justify-content:center; }
+      .mini-preview { width: 72px; height: 48px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.02); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02); }
+      .mini-gps, .mini-trackers, .mini-telemetry, .mini-steps { position: relative; }
+      .mini-gps::before { content:''; width: 10px; height: 10px; border-radius: 50%; background: var(--gps); box-shadow: 0 0 10px rgba(89,227,255,0.6); }
+      .mini-gps::after { content:''; position:absolute; width: 10px; height:10px; border-radius:50%; box-shadow: 0 0 0 0 rgba(89,227,255,0.45); animation: miniPulse 1.6s ease-in-out infinite; }
+      @keyframes miniPulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(89,227,255,0.5); opacity: 0.8; } 100% { transform: scale(2.2); box-shadow: 0 0 0 14px rgba(89,227,255,0); opacity: 0; } }
+      .mini-trackers::before { content:''; width: 6px; height: 12px; background: var(--trackers); border-radius: 2px; box-shadow: 0 0 10px rgba(255,77,227,0.45); animation: barRise 1.2s ease-in-out infinite; transform-origin: bottom center; }
+      @keyframes barRise { 0%, 100% { transform: scaleY(0.5); opacity: 0.8; } 50% { transform: scaleY(1.3); opacity: 1; } }
+      .mini-telemetry::before { content:''; width: 18px; height: 18px; border-radius:50%; background: var(--telemetry); filter: blur(3px); opacity: 0.65; animation: hazeBreath 2s ease-in-out infinite; }
+      @keyframes hazeBreath { 0%,100% { transform: scale(0.9); opacity: 0.55; } 50% { transform: scale(1.1); opacity: 0.8; } }
+      .mini-steps::before, .mini-steps::after { content:''; position:absolute; width: 12px; height: 12px; border-radius:50%; border: 2px solid rgba(255,111,160,0.7); }
+      .mini-steps::before { animation: rippleWave 1.8s ease-out infinite; }
+      .mini-steps::after { animation: rippleWave 1.8s 0.45s ease-out infinite; }
+      @keyframes rippleWave { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .mini-gps::after, .mini-trackers::before, .mini-telemetry::before, .mini-steps::before, .mini-steps::after { animation: none !important; }
+      }
+    `;
+    document.head.appendChild(stylesMini);
+
     // Container
     const container = document.createElement('div');
     container.id = 'customization-form';
@@ -391,7 +436,7 @@ export class StepManager {
 
       <div class="form-section step" data-step="1" style="display:none;">
         <h3>GPS</h3>
-        <div class="row">
+        <div class="row" style="align-items:flex-start;">
           <div class="field">
             <label for="gpsMode">Is location on most of the day?</label>
             <select id="gpsMode">
@@ -400,18 +445,25 @@ export class StepManager {
               <option value="off">Off</option>
               <option value="unknown">I don't know</option>
             </select>
-            <div class=\"hint\">More GPS activity creates more cyan pulses. Intervals are scaled by your time compression.</div>
+            <div class="hint mapping">More GPS = more cyan pulses.</div>
+          </div>
+          <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
+            <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
+              <span class="mini mini-gps" style="width:32px;height:22px;"></span>
+            </div>
+            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="2" style="display:none;">
         <h3>Trackers</h3>
-        <div class="row">
+        <div class="row" style="align-items:flex-start;">
           <div class="field">
             <label for="sitesPerDay">How many sites/apps per day?</label>
             <input id="sitesPerDay" type="range" min="0" max="200" step="1" value="${s.sitesPerDay}">
             <div class="hint"><span id="sitesPerDayLabel"></span> per day</div>
+            <div class="hint mapping">More trackers = more magenta bars.</div>
           </div>
           <div class="field">
             <label for="blockingLevel">Ad/tracker blocking?</label>
@@ -421,18 +473,25 @@ export class StepManager {
               <option value="strict">Strict</option>
               <option value="unknown">I don't know</option>
             </select>
-            <div class=\"hint\">Sites/apps per day drive magenta tracker bars. Stronger blocking lowers their frequency.</div>
+            <div class="hint">Stronger blocking lowers their frequency.</div>
+          </div>
+          <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
+            <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
+              <span class="mini mini-trackers" style="width:10px;height:26px;"></span>
+            </div>
+            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="3" style="display:none;">
         <h3>App telemetry</h3>
-        <div class="row">
+        <div class="row" style="align-items:center;">
           <div class="field">
             <label for="appsOpenedPerDay">How many apps do you open per day?</label>
             <input id="appsOpenedPerDay" type="range" min="0" max="200" step="1" value="${s.appsOpenedPerDay}">
             <div class="hint"><span id="appsOpenedPerDayLabel"></span> per day</div>
+            <div class="hint mapping">More app use = more violet haze.</div>
           </div>
           <div class="field">
             <label for="backgroundRefresh">Background refresh allowed?</label>
@@ -441,14 +500,18 @@ export class StepManager {
               <option value="no">No</option>
               <option value="unknown">I don't know</option>
             </select>
-            <div class=\"hint\">App opens + background refresh create violet haze signals, even when not actively using apps.</div>
+          </div>
+          <div class="field" style="align-items:flex-start;">
+            <div class="mini-preview" aria-hidden="true">
+              <span class="mini mini-telemetry" style="width:26px;height:26px;"></span>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="4" style="display:none;">
         <h3>Fitness</h3>
-        <div class="row">
+        <div class="row" style="align-items:center;">
           <div class="field">
             <label for="wearableUse">Do you wear a smartwatch/band daily?</label>
             <select id="wearableUse">
@@ -456,12 +519,17 @@ export class StepManager {
               <option value="no">No</option>
               <option value="unknown">I don't know</option>
             </select>
-            <div class=\"hint\">This affects how step activity appears. You can leave steps empty to auto‑infer a typical value.</div>
+            <div class="hint mapping">More steps = more pink ripples (1 ripple ≈ 10 steps).</div>
           </div>
           <div class="field">
             <label for="stepsInput">Typical steps/day? (optional)</label>
             <input id="stepsInput" type="number" min="0" max="40000" step="100" placeholder="Leave empty to infer" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
-            <div class=\"hint\">Wearables + steps produce pink ripples. Leave steps blank to let the system infer a typical value.</div>
+            <div class="hint">Leave steps blank to let the system infer a typical value.</div>
+          </div>
+          <div class="field" style="align-items:flex-start;">
+            <div class="mini-preview" aria-hidden="true">
+              <span class="mini mini-steps" style="width:26px;height:26px;"></span>
+            </div>
           </div>
         </div>
       </div>
@@ -501,12 +569,12 @@ export class StepManager {
         </div>
         <div class="hint" style="margin-top:8px;">Values mirror DataAuraApp.applySession for comparison with debug logs.</div>
       </div>
-      <div class="form-actions" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;">
-        <div style="display:flex;gap:8px;">
-          <button id="wizardBack" class="btn btn-ghost">Back</button>
-        </div>
-        <div style="display:flex;gap:8px;">
+      <div class="form-actions" style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;">
+        <div class="actions-left" style="display:flex;gap:8px;">
           <button id="resetFromFormBtn" class="btn btn-ghost">Reset to default</button>
+        </div>
+        <div class="actions-right" style="display:flex;gap:12px;">
+          <button id="wizardBack" class="btn btn-ghost">Back</button>
           <button id="wizardNext" class="btn btn-primary">Next</button>
         </div>
       </div>

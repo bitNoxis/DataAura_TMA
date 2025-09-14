@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 
-export type ShapeType = 'circle' | 'roundedSquare' | 'triangle' | 'diamond';
+export type ShapeType = 'circle' | 'roundedSquare' | 'triangle' | 'diamond' | 'bar' | 'ring' | 'haze';
 
 export class TextureGenerator {
   private textureCache: Map<string, THREE.Texture> = new Map();
@@ -31,19 +31,21 @@ export class TextureGenerator {
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext('2d')!;
-    
+
     // Clear canvas
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = 'white';
     ctx.strokeStyle = 'white';
     ctx.lineWidth = Math.max(2, size * 0.06);
-    
+
     const radius = size * 0.42;
     const centerX = size / 2;
     const centerY = size / 2;
-    
+
+    let fillMode: 'fill' | 'stroke' | 'custom' = 'fill';
+
     ctx.beginPath();
-    
+
     switch (shape) {
       case 'circle':
         this.drawCircle(ctx, centerX, centerY, radius);
@@ -57,14 +59,31 @@ export class TextureGenerator {
       case 'diamond':
         this.drawDiamond(ctx, centerX, centerY, radius);
         break;
+      case 'bar':
+        this.drawVerticalRoundedRect(ctx, centerX, centerY, size);
+        break;
+      case 'ring':
+        // Draw a circle path and stroke it for a crisp ring
+        this.drawCircle(ctx, centerX, centerY, radius * 0.9);
+        ctx.lineWidth = Math.max(2, size * 0.14);
+        fillMode = 'stroke';
+        break;
+      case 'haze':
+        this.drawHaze(ctx, centerX, centerY, radius, size);
+        fillMode = 'custom';
+        break;
     }
-    
-    ctx.fill();
-    
+
+    if (fillMode === 'fill') {
+      ctx.fill();
+    } else if (fillMode === 'stroke') {
+      ctx.stroke();
+    }
+
     const texture = new THREE.CanvasTexture(canvas);
     texture.needsUpdate = true;
     texture.generateMipmaps = true;
-    
+
     return texture;
   }
   
@@ -106,12 +125,45 @@ export class TextureGenerator {
     ctx.lineTo(centerX - radius, centerY);
     ctx.closePath();
   }
+
+  // Draw a vertical rounded rectangle centered at (centerX, centerY)
+  private drawVerticalRoundedRect(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, size: number): void {
+    const width = size * 0.22; // slender bar
+    const height = size * 0.72;
+    const x = centerX - width / 2;
+    const y = centerY - height / 2;
+    const r = Math.min(width, height) * 0.35;
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // Draw a soft radial haze (uses custom gradient, no path fill)
+  private drawHaze(ctx: CanvasRenderingContext2D, centerX: number, centerY: number, radius: number, size: number): void {
+    const grad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+    grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.fill();
+    // Restore fill style to solid white for subsequent shapes
+    ctx.fillStyle = 'white';
+  }
   
   /**
    * Get all available shape types
    */
   getAvailableShapes(): ShapeType[] {
-    return ['circle', 'roundedSquare', 'triangle', 'diamond'];
+    return ['circle', 'roundedSquare', 'triangle', 'diamond', 'bar', 'ring', 'haze'];
   }
   
   /**

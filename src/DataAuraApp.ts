@@ -82,15 +82,28 @@ export class DataAuraApp {
           const compressedSec = compressedMs > 0 ? (compressedMs/1000).toFixed(0) : '—';
           const stepsActual = st.inferred?.stepsPerDay ?? 0; // show factual steps, not reduced particles
           summaryEl.innerHTML = `
-            <div style="text-align:left;margin:0 auto 14px auto;max-width:460px;">
-              <div style="font-size:14px;color:#9cc9d7;margin-bottom:6px;">Your inputs became:</div>
-              <div style="font-size:13px;line-height:1.6;color:#e0f7fa;">
-                • GPS points: <strong>${t[0]||0}</strong><br/>
-                • App trackers: <strong>${t[1]||0}</strong><br/>
-                • Telemetry signals: <strong>${t[2]||0}</strong><br/>
-                • Fitness steps: <strong>${stepsActual}</strong><br/>
+            <div style="text-align:left;margin:0 auto 14px auto;max-width:520px;">
+              <div style="font-size:14px;color:#9cc9d7;margin-bottom:8px;">Color & count summary</div>
+              <div style="display:grid;grid-template-columns:1fr;gap:6px;font-size:13px;line-height:1.6;color:#e0f7fa;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--gps);"></span>
+                  <span>Cyan — GPS pulses: <strong>${t[0]||0}</strong></span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--trackers);"></span>
+                  <span>Magenta — Tracker bars: <strong>${t[1]||0}</strong></span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--telemetry);"></span>
+                  <span>Violet — Telemetry signals: <strong>${t[2]||0}</strong></span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--steps);"></span>
+                  <span>Pink — Fitness ripples: <strong>${t[3]||0}</strong></span>
+                </div>
               </div>
-              <div style="font-size:12px;color:#b0bec5;margin-top:10px;">Total rendered: <strong>${total}</strong> events across ~${compressedSec}s of a compressed day.</div>
+              <div style="font-size:12px;color:#b0bec5;margin-top:10px;">Total rendered: <strong>${total}</strong> particles across ~${compressedSec}s of a compressed day.</div>
+              <div style="font-size:11px;color:#9bb;margin-top:6px;">Note: Fitness ripples are visualized at ~1 per 10 steps. Your factual steps per day: <strong>${stepsActual}</strong>.</div>
             </div>
           `;
         }

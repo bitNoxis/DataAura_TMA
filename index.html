@@ -22,7 +22,7 @@
         --shadow: rgba(0,0,0,0.5);
         /* Stream accents */
         --gps: #59e3ff;
-        --trackers: #ffc247;
+        --trackers: #ff4de3;
         --telemetry: #b387ff;
         --steps: #ff6fa0;
         --accent: #59e3ff;
@@ -143,10 +143,14 @@
 
     <!-- Intro Overlay -->
     <div id="introOverlay" style="display:flex;position:fixed;inset:0;z-index:4000;align-items:center;justify-content:center;background:radial-gradient(1200px 800px at 50% 50%, rgba(12,12,12,1), rgba(0,0,0,1));">
-      <div class="glass" style="padding:28px 34px;border-radius:16px;color:var(--text-0);text-align:center;max-width:720px;">
-        <div class="brand-title" style="font-size:28px;font-weight:700;margin-bottom:10px;letter-spacing:0.5px;">Data Aura</div>
-        <div style="font-size:14px;color:var(--text-1);margin-bottom:18px;line-height:1.6;">
-          In a time when location pings, app telemetry, fitness trackers, and ad-trackers quietly gather in the background of daily life, most of what is collected remains unseen — until now. Data Aura visualizes your hidden data streams: how they flow, accumulate, and distort the boundary between self and surveillance.
+      <div class="glass" style="padding:34px 40px;border-radius:18px;color:var(--text-0);text-align:center;max-width:820px;box-shadow: 0 30px 80px rgba(0,0,0,0.6);">
+        <div class="brand-title" style="font-size:30px;font-weight:800;margin-bottom:6px;letter-spacing:0.6px;">Data Aura</div>
+        <div style="font-size:13px;color:#a9c0c8;letter-spacing:0.4px;margin-bottom:16px;">Visualizing Our Digital Shadows</div>
+        <div style="font-size:14px;color:var(--text-1);margin-bottom:18px;line-height:1.65;">
+          Every click, step, and signal leaves a trace. This piece transforms a day of hidden data into a painterly field of pulses, bars, haze, and ripples.
+        </div>
+        <div style="font-size:12px;color:#9bb;line-height:1.6;margin:0 auto 16px auto;max-width:640px;">
+          Created by <strong style="color:#e4f9ff;">Finn Künzel</strong> for <em>Technology &amp; Media Art</em>, Leuphana University &nbsp;•&nbsp; Lecturer: <strong>Qianxun Chen</strong>
         </div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
           <button class="btn btn-primary" onclick="window.dismissIntro?.()">Begin</button>
@@ -154,15 +158,31 @@
       </div>
     </div>
 
-    <!-- Transition Overlay -->
+    <!-- Transition Overlay (Recap) -->
     <div id="transitionOverlay" style="display:none;position:fixed;inset:0;z-index:3500;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);backdrop-filter: blur(2px);">
-      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;color:#e0f7fa;font-family:Arial, sans-serif;">
-        <div style="font-size:16px;opacity:0.9;">Generating your Data Aura…</div>
-        <div style="display:flex;gap:8px;">
-          <span class="dot" style="width:8px;height:8px;border-radius:50%;background:#59e3ff;opacity:0.8;animation: pulseDots 1.2s infinite ease-in-out;"></span>
-          <span class="dot" style="width:8px;height:8px;border-radius:50%;background:#ffc247;opacity:0.8;animation: pulseDots 1.2s 0.2s infinite ease-in-out;"></span>
-          <span class="dot" style="width:8px;height:8px;border-radius:50%;background:#b387ff;opacity:0.8;animation: pulseDots 1.2s 0.4s infinite ease-in-out;"></span>
-          <span class="dot" style="width:8px;height:8px;border-radius:50%;background:#ff6fa0;opacity:0.8;animation: pulseDots 1.2s 0.6s infinite ease-in-out;"></span>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;color:#e0f7fa;font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;text-align:center;padding:12px 16px;">
+        <div style="font-size:16px;opacity:0.92;">Your answers become particles:</div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--gps);"></span>
+            <span style="opacity:0.9;">Cyan = GPS</span>
+            <span class="mini mini-gps" aria-hidden="true" style="display:inline-block;width:36px;height:24px;position:relative;"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--trackers);"></span>
+            <span style="opacity:0.9;">Magenta = Trackers</span>
+            <span class="mini mini-trackers" aria-hidden="true" style="display:inline-block;width:36px;height:24px;position:relative;"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--telemetry);"></span>
+            <span style="opacity:0.9;">Violet = Telemetry</span>
+            <span class="mini mini-telemetry" aria-hidden="true" style="display:inline-block;width:36px;height:24px;position:relative;"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--steps);"></span>
+            <span style="opacity:0.9;">Pink = Fitness</span>
+            <span class="mini mini-steps" aria-hidden="true" style="display:inline-block;width:36px;height:24px;position:relative;"></span>
+          </div>
         </div>
       </div>
     </div>

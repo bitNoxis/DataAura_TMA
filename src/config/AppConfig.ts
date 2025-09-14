@@ -4,7 +4,7 @@
 export interface ParticleTypeConfig {
   id: number;
   color: number;
-  shape: 'circle' | 'roundedSquare' | 'triangle' | 'diamond';
+  shape: 'circle' | 'roundedSquare' | 'triangle' | 'diamond' | 'bar' | 'ring' | 'haze';
   sizeMult: number;
   maxCount: number;
 }
@@ -96,10 +96,14 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
   
   particleTypes: [
+    // 0: GPS → cyan pulses (dot)
     { id: 0, color: 0x59e3ff, shape: 'circle', sizeMult: 1.0, maxCount: 50 },
-    { id: 1, color: 0xffc247, shape: 'roundedSquare', sizeMult: 1.0, maxCount: 50 },
-    { id: 2, color: 0xb387ff, shape: 'triangle', sizeMult: 1.0, maxCount: 50 },
-    { id: 3, color: 0xff6fa0, shape: 'diamond', sizeMult: 1.0, maxCount: 50 },
+    // 1: Trackers → magenta bars (vertical)
+    { id: 1, color: 0xff4de3, shape: 'bar', sizeMult: 1.1, maxCount: 50 },
+    // 2: Telemetry → violet haze (soft glow)
+    { id: 2, color: 0xb387ff, shape: 'haze', sizeMult: 1.35, maxCount: 50 },
+    // 3: Fitness → pink ripples (ring)
+    { id: 3, color: 0xff6fa0, shape: 'ring', sizeMult: 1.2, maxCount: 50 },
   ]
 };
 
