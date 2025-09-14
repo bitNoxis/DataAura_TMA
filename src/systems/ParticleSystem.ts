@@ -23,6 +23,21 @@ export class ParticleSystem {
   // Round-robin index to distribute spawns across types deterministically
   private rrIndex: number = 0;
   
+  // Performance monitoring for adaptive spawning
+  private lastFrameTimes: number[] = [];
+  private performanceThreshold: number = 30; // Target minimum FPS
+  private adaptiveSpawningEnabled: boolean = true;
+
+  // Target-based spawning control
+  private spawnTargetsByType: Map<number, number> = new Map();
+  private spawnedCountsByType: Map<number, number> = new Map();
+  private doneSpawning: boolean = false;
+  private simulationComplete: boolean = false;
+  private onCompleteCb: (() => void) | null = null;
+  // Track when the last particle was spawned (for graceful completion)
+  private lastAnySpawnTime: number = 0;
+  private completionGraceMs: number = 3000;
+  
   constructor(
     configManager: ConfigManager, 
     textureGenerator: TextureGenerator,
@@ -49,6 +64,38 @@ export class ParticleSystem {
       this.typeIntervals.set(id, intervals[id]!);
       this.lastSpawnByType.set(id, 0);
     }
+  }
+
+  // Set per-type spawn targets (total particles to spawn for each type for this run)
+  setSpawnTargets(targets: Record<number, number>): void {
+    this.spawnTargetsByType.clear();
+    this.spawnedCountsByType.clear();
+    this.doneSpawning = false;
+    this.simulationComplete = false;
+    this.lastAnySpawnTime = 0;
+    let totalTarget = 0;
+    for (const key in targets) {
+      const id = Number(key);
+      const val = Math.max(0, Math.floor(targets[id]!));
+      this.spawnTargetsByType.set(id, val);
+      this.spawnedCountsByType.set(id, 0);
+      totalTarget += val;
+    }
+    // If all targets are zero, consider spawning done immediately
+    if (totalTarget === 0) {
+      this.doneSpawning = true;
+      this.lastAnySpawnTime = performance.now ? performance.now() : Date.now();
+    }
+  }
+
+  // Optional: register a callback when simulation completes
+  onComplete(cb: (() => void) | null): void {
+    this.onCompleteCb = cb;
+  }
+
+  // Query completion status
+  isComplete(): boolean {
+    return this.simulationComplete;
   }
   
   private setupConfigListeners(): void {
@@ -158,6 +205,18 @@ export class ParticleSystem {
    */
   private spawnParticle(typeConfig: ParticleTypeConfig): boolean {
     const systemConfig = this.configManager.get('particleSystem');
+
+    // If we have targets, enforce per-type and global completion
+    if (this.spawnTargetsByType.size > 0) {
+      const targetForType = this.spawnTargetsByType.get(typeConfig.id) ?? Infinity;
+      const spawnedForType = this.spawnedCountsByType.get(typeConfig.id) ?? 0;
+      if (spawnedForType >= targetForType) {
+        return false; // reached this type's target
+      }
+      if (this.doneSpawning) {
+        return false; // global done flag
+      }
+    }
     
     // Check global limit only; per-type limits handled below
     if (this.activeParticles.length >= systemConfig.maxParticles) {
@@ -210,6 +269,22 @@ export class ParticleSystem {
     // Spawn the particle
     particle.spawn(spawnPosition, initialVelocity, typeConfig.color, size, texture, typeConfig.id);
     
+    // Track totals if targets are defined
+    if (this.spawnTargetsByType.size > 0) {
+      const prev = this.spawnedCountsByType.get(typeConfig.id) ?? 0;
+      const next = prev + 1;
+      this.spawnedCountsByType.set(typeConfig.id, next);
+      // If all types reached targets, mark doneSpawning
+      let allReached = true;
+      for (const [id, target] of this.spawnTargetsByType.entries()) {
+        const spawned = this.spawnedCountsByType.get(id) ?? 0;
+        if (spawned < target) { allReached = false; break; }
+      }
+      if (allReached) {
+        this.doneSpawning = true;
+      }
+    }
+    
     // Add to active particles if not already there
     if (!this.activeParticles.includes(particle)) {
       this.activeParticles.push(particle);
@@ -228,46 +303,72 @@ export class ParticleSystem {
     const systemConfig = this.configManager.get('particleSystem');
     const particleTypes = this.configManager.get('particleTypes');
 
+    // Track frame performance for adaptive spawning
+    if (this.adaptiveSpawningEnabled) {
+      this.updateFramePerformance(deltaTime);
+    }
+
     // Time-based spawning that respects calculated intervals from session settings
-    if (this.typeIntervals.size > 0) {
-      // Use per-type intervals calculated from session data
-      for (const typeConfig of particleTypes) {
-        const id = typeConfig.id;
-        const configured = this.typeIntervals.has(id);
-        const interval = this.typeIntervals.get(id);
-        
-        // Skip disabled types (null interval)
-        if (configured && interval === null) {
-          continue;
-        }
-        
-        // Use configured interval or fallback to global spawn rate
-        const useInterval = configured && interval != null ? interval : systemConfig.spawnRate;
-        const lastSpawn = this.lastSpawnByType.get(id) ?? 0;
-        
-        // Check if enough time has passed for this type
-        if (currentTime - lastSpawn >= useInterval) {
-          // Respect global particle limit
-          if (this.activeParticles.length < systemConfig.maxParticles) {
-            const spawned = this.spawnParticle(typeConfig);
-            if (spawned) {
-              this.lastSpawnByType.set(id, currentTime);
+    if (!this.doneSpawning) {
+      if (this.typeIntervals.size > 0) {
+        // Use per-type intervals calculated from session data
+        for (const typeConfig of particleTypes) {
+          const id = typeConfig.id;
+          const configured = this.typeIntervals.has(id);
+          const interval = this.typeIntervals.get(id);
+          
+          // Skip disabled types (null interval)
+          if (configured && interval === null) {
+            continue;
+          }
+          
+          // If targets exist and this type reached its target, skip
+          if (this.spawnTargetsByType.size > 0) {
+            const targetForType = this.spawnTargetsByType.get(id) ?? Infinity;
+            const spawnedForType = this.spawnedCountsByType.get(id) ?? 0;
+            if (spawnedForType >= targetForType) {
+              continue;
+            }
+          }
+          
+          // Use configured interval or fallback to global spawn rate
+          const useInterval = configured && interval != null ? interval : systemConfig.spawnRate;
+          const lastSpawn = this.lastSpawnByType.get(id) ?? 0;
+          
+          // Check if enough time has passed for this type
+          if (currentTime - lastSpawn >= useInterval) {
+            // Respect global particle limit and performance constraints
+            if (this.activeParticles.length < systemConfig.maxParticles && this.shouldSpawnBasedOnPerformance()) {
+              const spawned = this.spawnParticle(typeConfig);
+              if (spawned) {
+                this.lastSpawnByType.set(id, currentTime);
+                this.lastAnySpawnTime = currentTime;
+              }
             }
           }
         }
-      }
-    } else {
-      // Fallback: spawn all types on global schedule (for backward compatibility)
-      if (currentTime - this.lastSpawnTime >= systemConfig.spawnRate) {
-        let anySpawned = false;
-        for (const typeConfig of particleTypes) {
-          if (this.activeParticles.length < systemConfig.maxParticles) {
-            const spawned = this.spawnParticle(typeConfig);
-            if (spawned) anySpawned = true;
+      } else {
+        // Fallback: spawn all types on global schedule (for backward compatibility)
+        if (currentTime - this.lastSpawnTime >= systemConfig.spawnRate) {
+          let anySpawned = false;
+          for (const typeConfig of particleTypes) {
+            // If targets exist and this type reached its target, skip
+            if (this.spawnTargetsByType.size > 0) {
+              const targetForType = this.spawnTargetsByType.get(typeConfig.id) ?? Infinity;
+              const spawnedForType = this.spawnedCountsByType.get(typeConfig.id) ?? 0;
+              if (spawnedForType >= targetForType) {
+                continue;
+              }
+            }
+            if (this.activeParticles.length < systemConfig.maxParticles && this.shouldSpawnBasedOnPerformance()) {
+              const spawned = this.spawnParticle(typeConfig);
+              if (spawned) anySpawned = true;
+            }
           }
-        }
-        if (anySpawned) {
-          this.lastSpawnTime = currentTime;
+          if (anySpawned) {
+            this.lastSpawnTime = currentTime;
+            this.lastAnySpawnTime = currentTime;
+          }
         }
       }
     }
@@ -288,6 +389,54 @@ export class ParticleSystem {
     
     // Decay pulse effect
     this.pulse *= 0.90;
+
+    // If we've spawned all targets, mark simulation complete after a brief grace period
+    if (!this.simulationComplete && this.doneSpawning) {
+      const sinceLastSpawn = currentTime - this.lastAnySpawnTime;
+      if (this.activeParticles.length === 0 || sinceLastSpawn >= this.completionGraceMs) {
+        this.simulationComplete = true;
+        if (this.onCompleteCb) {
+          try { this.onCompleteCb(); } catch {}
+        }
+      }
+    }
+  }
+
+  /**
+   * Track frame performance for adaptive spawning
+   */
+  private updateFramePerformance(deltaTime: number): void {
+    // Convert deltaTime (seconds) to frame time (milliseconds) 
+    const frameTimeMs = deltaTime * 1000;
+    
+    // Keep a rolling window of the last 10 frame times
+    this.lastFrameTimes.push(frameTimeMs);
+    if (this.lastFrameTimes.length > 10) {
+      this.lastFrameTimes.shift();
+    }
+  }
+
+  /**
+   * Check if performance is acceptable for spawning
+   */
+  private shouldSpawnBasedOnPerformance(): boolean {
+    if (!this.adaptiveSpawningEnabled || this.lastFrameTimes.length < 3) {
+      return true; // Not enough data yet, allow spawning
+    }
+
+    // Calculate average FPS from recent frame times
+    const avgFrameTime = this.lastFrameTimes.reduce((a, b) => a + b, 0) / this.lastFrameTimes.length;
+    const avgFPS = avgFrameTime > 0 ? 1000 / avgFrameTime : 60;
+
+    // If FPS is below threshold, reduce spawning probability
+    if (avgFPS < this.performanceThreshold) {
+      // The worse the performance, the lower the spawn probability
+      const performanceRatio = avgFPS / this.performanceThreshold;
+      const spawnProbability = Math.max(0.1, performanceRatio * 0.5); // Minimum 10% spawn rate
+      return Math.random() < spawnProbability;
+    }
+
+    return true; // Performance is good, allow normal spawning
   }
   
   /**
@@ -349,5 +498,31 @@ export class ParticleSystem {
     
     this.particlePool.length = 0;
     this.activeParticles.length = 0;
+  }
+
+  /**
+   * Report overall spawn/completion progress for timeline UI
+   */
+  getProgress(): {
+    totalTarget: number;
+    totalSpawned: number;
+    doneSpawning: boolean;
+    simulationComplete: boolean;
+  } {
+    let totalTarget = 0;
+    let totalSpawned = 0;
+    if (this.spawnTargetsByType.size > 0) {
+      for (const [id, target] of this.spawnTargetsByType.entries()) {
+        totalTarget += target || 0;
+        const spawned = this.spawnedCountsByType.get(id) ?? 0;
+        totalSpawned += spawned;
+      }
+    }
+    return {
+      totalTarget,
+      totalSpawned,
+      doneSpawning: this.doneSpawning,
+      simulationComplete: this.simulationComplete,
+    };
   }
 }

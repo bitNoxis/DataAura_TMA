@@ -14,6 +14,15 @@ export class StepManager {
   private onStepChangeCallbacks: ((step: Step) => void)[] = [];
   private formContainer: HTMLDivElement | null = null;
   private manualEdited = { gps: false, trackers: false, telemetry: false, steps: false };
+  // Wizard state for multi-step questionnaire
+  private formStep: number = 0;
+  private readonly formStepTitles: string[] = [
+    'Time Compression',
+    'GPS',
+    'Trackers',
+    'App telemetry',
+    'Fitness'
+  ];
 
   constructor() {
     this.initializeStepUI();
@@ -25,16 +34,21 @@ export class StepManager {
     stepNavigation.id = 'step-navigation';
     stepNavigation.innerHTML = `
       <div class="step-header">
-        <h2 id="step-title">DataAura Configuration</h2>
-        <div class="step-indicator">
-          <span class="step-dot active" data-step="1">1</span>
-          <span class="step-dot" data-step="2">2</span>
+        <h2 id="step-title" class="brand-title">Data Aura · Setup</h2>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+          <div class="step-indicator" aria-label="Steps">
+            <span class="step-dot active" data-step="1" aria-label="Configure">1</span>
+            <span class="step-dot" data-step="2" aria-label="Visualize">2</span>
+          </div>
+          <div class="step-progress" style="width:140px;height:4px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;">
+            <div id="stepProgressBar" style="width:50%;height:100%;background:linear-gradient(90deg, var(--gps), var(--accent));box-shadow:0 0 12px rgba(89,227,255,0.5);"></div>
+          </div>
         </div>
       </div>
       <div class="step-buttons">
-        <button id="prevBtn" style="display: none;">Previous</button>
-        <button id="resetBtn" class="reset-button">Complete Reset</button>
-        <button id="nextBtn">Start Visualization</button>
+        <button id="prevBtn" class="btn btn-ghost" style="display: none;">Previous</button>
+        <button id="resetBtn" class="btn btn-danger">Complete Reset</button>
+        <button id="nextBtn" class="btn btn-primary">Start Visualization</button>
       </div>
     `;
 
@@ -167,6 +181,15 @@ export class StepManager {
 
     // Insert navigation at the top of the page
     document.head.appendChild(stepStyles);
+
+    // Additional theme overrides using design system variables
+    const stepStyles2 = document.createElement('style');
+    stepStyles2.textContent = `
+      #step-navigation { display: none !important; }
+      body.step-1 { overflow: hidden; }
+    `;
+    document.head.appendChild(stepStyles2);
+
     document.body.insertBefore(stepNavigation, document.body.firstChild);
 
     // Create customization form overlay
@@ -191,26 +214,145 @@ export class StepManager {
         border-radius: 12px;
         padding: 24px;
         z-index: 1500;
-        overflow: auto;
+        overflow: visible;
         opacity: 1;
         transition: opacity 300ms ease;
       }
       #customization-form.fade-out { opacity: 0; }
       #customization-form h3 { margin: 0 0 10px 0; }
-      .form-section { margin-bottom: 20px; padding: 12px; background: rgba(255,255,255,0.03); border-radius: 8px; }
-      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-      .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .form-section { margin-bottom: 14px; padding: 10px; background: rgba(255,255,255,0.03); border-radius: 8px; }
+      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+      .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
       .field { display: flex; flex-direction: column; gap: 6px; }
       .field label { font-size: 13px; color: #ccc; }
-      .inline { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+      .inline { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
       .review { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
       .review input { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #333; background: #111; color: #fff; }
       select, input[type="number"], input[type="range"] { background: #111; color: #fff; border: 1px solid #333; border-radius: 6px; padding: 6px 8px; }
       .hint { font-size: 12px; color: #9aa; }
       .pill { padding: 6px 10px; border: 1px solid #333; border-radius: 999px; cursor: pointer; }
-      .btn-primary { background: #4CAF50; border: none; color: #fff; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+      .btn-primary { background: linear-gradient(135deg, var(--accent), #2b8fff); border: none; color: #001018; padding: 10px 16px; border-radius: 10px; cursor: pointer; box-shadow: 0 10px 30px rgba(89,227,255,0.35); }
     `;
     document.head.appendChild(styles);
+
+    // Override to center as frosted glass card
+    const styles2 = document.createElement('style');
+    styles2.textContent = `
+      #customization-form {
+        position: fixed;
+        /* Clear any previous inset values that could push the card down */
+        inset: auto;
+        bottom: auto; right: auto;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%) scale(var(--form-scale, 1));
+        transform-origin: center;
+        width: min(1400px, calc(100vw - 48px));
+        overflow: hidden;
+        background: var(--glass);
+        backdrop-filter: blur(18px) saturate(1.35);
+        -webkit-backdrop-filter: blur(18px) saturate(1.35);
+        color: var(--text-0);
+        border: 1px solid var(--stroke);
+        border-radius: 16px;
+        padding: 18px 18px 14px 18px;
+        box-shadow: 0 26px 80px rgba(0,0,0,0.55);
+      }
+      #customization-form h3 { margin: 0 0 8px 0; font-weight: 700; }
+      .form-section { margin-bottom: 12px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px solid rgba(255,255,255,0.04); }
+      .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+      .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 13px; color: var(--text-1); }
+      .review input, select, input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid #1f2530; background: #0e1116; color: var(--text-0); }
+      .hint { font-size: 12px; color: var(--muted); }
+
+      /* Ensure no scrollbars in configuration step */
+      body.step-1 { overflow: hidden; }
+
+      /* Scale fallback for shorter viewports to avoid any scrolling */
+      @media (max-height: 900px) { #customization-form { --form-scale: 0.98; } }
+      @media (max-height: 820px) { #customization-form { --form-scale: 0.95; } }
+      @media (max-height: 760px) { #customization-form { --form-scale: 0.92; } }
+      @media (max-height: 700px) { #customization-form { --form-scale: 0.88; } }
+      @media (max-height: 640px) { #customization-form { --form-scale: 0.85; } }
+      @media (max-height: 580px) { #customization-form { --form-scale: 0.82; } }
+      @media (max-height: 540px) { #customization-form { --form-scale: 0.80; } }
+    `;
+    document.head.appendChild(styles2);
+
+    // Wizard-specific styles (dots, step visibility, subtle transitions)
+    const stylesWizard = document.createElement('style');
+    stylesWizard.textContent = `
+      .w-dot { width: 10px; height: 10px; border-radius: 999px; display:inline-block; background:#1b1f25; box-shadow: inset 0 0 0 1px #243140; }
+      .w-dot.active { background: radial-gradient(120% 120% at 50% 30%, rgba(89,227,255,0.6), rgba(27,31,37,1)); box-shadow: 0 0 10px rgba(89,227,255,0.5), inset 0 0 0 1px rgba(89,227,255,0.7); }
+      #customization-form .step { opacity: 1; transform: translateY(0); transition: opacity .22s ease, transform .22s ease; }
+      #customization-form .step[aria-hidden="true"] { opacity: 0; transform: translateY(4px); pointer-events: none; }
+      #customization-form .row > * { min-width: 0; }
+      #customization-form input, #customization-form select { max-width: 100%; box-sizing: border-box; }
+      /* Remove number input spinners to avoid size jumps */
+      #customization-form input[type=number] { -moz-appearance: textfield; }
+      #customization-form input[type=number]::-webkit-outer-spin-button,
+      #customization-form input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+      @media (prefers-reduced-motion: reduce) { #customization-form .step { transition: none; } }
+    `;
+    document.head.appendChild(stylesWizard);
+
+    // Range slider styling override to remove rectangular borders and provide custom track/thumb
+    const stylesRange = document.createElement('style');
+    stylesRange.textContent = `
+      /* Align slider fields with adjacent selects in the same row */
+      #customization-form .row { align-items: center; }
+      #customization-form .field .hint { padding-left: 12px; line-height: 1.4; }
+
+      #customization-form input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 8px;
+        background: #1b1f25;
+        border-radius: 999px;
+        border: none;
+        padding: 0;
+        outline: none;
+        margin-top: 6px; /* breathing room so thumb never overlaps labels */
+      }
+      #customization-form input[type="range"]::-webkit-slider-runnable-track {
+        height: 8px;
+        background: linear-gradient(90deg, rgba(89,227,255,0.25), rgba(179,135,255,0.25));
+        border-radius: 999px;
+      }
+      #customization-form input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        margin-top: -5px;
+        background: var(--accent);
+        border-radius: 50%;
+        border: none;
+        box-shadow: 0 0 0 4px rgba(89,227,255,0.18), 0 0 10px rgba(89,227,255,0.45);
+        cursor: pointer;
+      }
+      #customization-form input[type="range"]::-moz-range-track {
+        height: 8px;
+        background: #1b1f25;
+        border: none;
+        border-radius: 999px;
+      }
+      #customization-form input[type="range"]::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        background: var(--accent);
+        border-radius: 50%;
+        border: none;
+        box-shadow: 0 0 0 4px rgba(89,227,255,0.18), 0 0 10px rgba(89,227,255,0.45);
+        cursor: pointer;
+      }
+      #customization-form input[type="range"]:focus {
+        outline: none;
+      }
+    `;
+    document.head.appendChild(stylesRange);
 
     // Container
     const container = document.createElement('div');
@@ -219,22 +361,35 @@ export class StepManager {
     const s = sessionStore.get().selections;
 
     container.innerHTML = `
-      <div class="form-section">
+      <div class="wizard-header" style="display:flex;flex-direction:column;gap:10px;margin-bottom:8px;">
+        <div class="wizard-top" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div id="wizardTitle" class="brand-title" style="font-size:16px;opacity:0.9;">Time Compression</div>
+          <div class="wizard-dots" style="display:flex;gap:8px;">
+            <span class="w-dot" data-i="0"></span>
+            <span class="w-dot" data-i="1"></span>
+            <span class="w-dot" data-i="2"></span>
+            <span class="w-dot" data-i="3"></span>
+            <span class="w-dot" data-i="4"></span>
+          </div>
+        </div>
+        <div class="wizard-progress" style="width:100%;height:3px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;">
+          <div id="wizardBar" style="width:0%;height:100%;background:linear-gradient(90deg, var(--gps), var(--accent));box-shadow:0 0 10px rgba(89,227,255,0.45);"></div>
+        </div>
+      </div>
+
+      <div class="form-section step" data-step="0">
         <h3>Time Compression</h3>
         <div class="row">
           <div class="field">
-            <label for="compressionSlider">24h compressed to minutes (× factor)</label>
-            <input id="compressionSlider" type="range" min="24" max="1000" step="1" value="${s.compressionFactor}">
+            <label for="compressionSlider">Compress 24 hours to on-screen time</label>
+            <input id="compressionSlider" type="range" min="24" max="2880" step="1" value="${s.compressionFactor}">
             <div class="hint">Current: <span id="compressionLabel"></span></div>
-          </div>
-          <div class="field">
-            <label>Reduced motion</label>
-            <div class="inline"><input id="reducedMotion" type="checkbox" ${s.reducedMotion ? 'checked' : ''}> <span class="hint">Optional, default off</span></div>
+            <div class="hint">You are watching 24 hours of your data life compressed into the selected time. The bottom timeline fills as total events are rendered.</div>
           </div>
         </div>
       </div>
 
-      <div class="form-section">
+      <div class="form-section step" data-step="1" style="display:none;">
         <h3>GPS</h3>
         <div class="row">
           <div class="field">
@@ -245,11 +400,12 @@ export class StepManager {
               <option value="off">Off</option>
               <option value="unknown">I don't know</option>
             </select>
+            <div class=\"hint\">More GPS activity creates more cyan pulses. Intervals are scaled by your time compression.</div>
           </div>
         </div>
       </div>
 
-      <div class="form-section">
+      <div class="form-section step" data-step="2" style="display:none;">
         <h3>Trackers</h3>
         <div class="row">
           <div class="field">
@@ -265,11 +421,12 @@ export class StepManager {
               <option value="strict">Strict</option>
               <option value="unknown">I don't know</option>
             </select>
+            <div class=\"hint\">Sites/apps per day drive magenta tracker bars. Stronger blocking lowers their frequency.</div>
           </div>
         </div>
       </div>
 
-      <div class="form-section">
+      <div class="form-section step" data-step="3" style="display:none;">
         <h3>App telemetry</h3>
         <div class="row">
           <div class="field">
@@ -284,11 +441,12 @@ export class StepManager {
               <option value="no">No</option>
               <option value="unknown">I don't know</option>
             </select>
+            <div class=\"hint\">App opens + background refresh create violet haze signals, even when not actively using apps.</div>
           </div>
         </div>
       </div>
 
-      <div class="form-section">
+      <div class="form-section step" data-step="4" style="display:none;">
         <h3>Fitness</h3>
         <div class="row">
           <div class="field">
@@ -298,15 +456,17 @@ export class StepManager {
               <option value="no">No</option>
               <option value="unknown">I don't know</option>
             </select>
+            <div class=\"hint\">This affects how step activity appears. You can leave steps empty to auto‑infer a typical value.</div>
           </div>
           <div class="field">
             <label for="stepsInput">Typical steps/day? (optional)</label>
             <input id="stepsInput" type="number" min="0" max="40000" step="100" placeholder="Leave empty to infer" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
+            <div class=\"hint\">Wearables + steps produce pink ripples. Leave steps blank to let the system infer a typical value.</div>
           </div>
         </div>
       </div>
 
-      <div class="form-section">
+      <div class="form-section" style="display:none;">
         <h3>Review (editable)</h3>
         <div class="review">
           <div class="field"><label>gpsPerDay</label><input id="gpsPerDay" type="number" min="0"></div>
@@ -317,7 +477,7 @@ export class StepManager {
         </div>
       </div>
 
-      <div class="form-section">
+      <div class="form-section" style="display:none;">
         <h3>Calculated Particles (debug)</h3>
         <div class="row-3">
           <div class="field"><label>GPS interval (ms)</label><span id="calc_gpsInterval">-</span></div>
@@ -336,15 +496,32 @@ export class StepManager {
         </div>
         <div class="row-3" style="margin-top:10px;">
           <div class="field"><label>Steps max concurrent</label><span id="calc_maxSteps">-</span></div>
-          <div class="field"><label>Total maxParticles</label><span id="calc_maxParticles">-</span></div>
+          <div class="field"><label>Total particles (daily events + buffer)</label><span id="calc_maxParticles">-</span></div>
           <div class="field"><label>Reduced motion scale</label><span id="calc_motionScale">-</span></div>
         </div>
         <div class="hint" style="margin-top:8px;">Values mirror DataAuraApp.applySession for comparison with debug logs.</div>
+      </div>
+      <div class="form-actions" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:12px;">
+        <div style="display:flex;gap:8px;">
+          <button id="wizardBack" class="btn btn-ghost">Back</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="resetFromFormBtn" class="btn btn-ghost">Reset to default</button>
+          <button id="wizardNext" class="btn btn-primary">Next</button>
+        </div>
       </div>
     `;
 
     document.body.appendChild(container);
     this.formContainer = container;
+
+    // If intro overlay is visible, hide the form until user clicks Begin
+    try {
+      const intro = document.getElementById('introOverlay') as HTMLElement | null;
+      if (intro && intro.style.display !== 'none') {
+        container.style.display = 'none';
+      }
+    } catch {}
 
     // Set selects to current values
     (document.getElementById('gpsMode') as HTMLSelectElement).value = s.gpsMode;
@@ -355,6 +532,8 @@ export class StepManager {
     // Hook up events and initial render
     this.bindFormEvents();
     this.updateInferencesAndReview();
+    // Initialize wizard at first step
+    this.setFormStep(0);
   }
 
   private setupEventListeners(): void {
@@ -362,6 +541,7 @@ export class StepManager {
     const prevBtn = document.getElementById('prevBtn') as HTMLButtonElement;
     const resetBtn = document.getElementById('resetBtn') as HTMLButtonElement;
 
+    // Hidden top-bar buttons (kept for compatibility)
     nextBtn?.addEventListener('click', () => {
       this.handleContinue();
     });
@@ -373,6 +553,53 @@ export class StepManager {
     resetBtn?.addEventListener('click', () => {
       if (confirm('Are you sure you want to reset and return to settings? This will reset all settings and return to Step 1.')) {
         (window as any).resetDataAura?.();
+      }
+    });
+
+    // In-form action buttons (visible)
+    const startFromFormBtn = document.getElementById('startFromFormBtn') as HTMLButtonElement | null; // legacy id (kept if present)
+    const resetFromFormBtn = document.getElementById('resetFromFormBtn') as HTMLButtonElement | null;
+    const wizardNext = document.getElementById('wizardNext') as HTMLButtonElement | null;
+    const wizardBack = document.getElementById('wizardBack') as HTMLButtonElement | null;
+
+    // Next/start behavior
+    const nextFn = () => {
+      const last = this.formStep >= this.formStepTitles.length - 1;
+      if (last) {
+        this.handleContinue();
+      } else {
+        this.setFormStep(this.formStep + 1);
+      }
+    };
+    startFromFormBtn?.addEventListener('click', nextFn);
+    wizardNext?.addEventListener('click', nextFn);
+
+    // Back behavior
+    wizardBack?.addEventListener('click', () => {
+      if (this.formStep > 0) this.setFormStep(this.formStep - 1);
+    });
+
+    // Reset behavior
+    resetFromFormBtn?.addEventListener('click', () => {
+      (window as any).resetDataAura?.();
+    });
+
+    // Keyboard navigation: Enter advances, arrows navigate
+    document.addEventListener('keydown', (e) => {
+      if (this.currentStep !== Step.CONFIGURATION) return;
+      if (!this.formContainer || this.formContainer.style.display === 'none') return;
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      const isTextInput = tag === 'input' || tag === 'select' || tag === 'textarea';
+      if (e.key === 'Enter' && !e.shiftKey) {
+        // Allow Enter to advance even inside inputs, but prevent form submission
+        e.preventDefault();
+        nextFn();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.setFormStep(Math.min(this.formStep + 1, this.formStepTitles.length - 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this.setFormStep(Math.max(this.formStep - 1, 0));
       }
     });
   }
@@ -440,10 +667,17 @@ export class StepManager {
       }
     });
 
+    // Update step progress bar
+    const stepProg = document.getElementById('stepProgressBar') as HTMLElement | null;
+    if (stepProg) {
+      const pct = this.currentStep === Step.CONFIGURATION ? 50 : 100;
+      stepProg.style.width = pct + '%';
+    }
+
     // Update content based on current step
     switch (this.currentStep) {
       case Step.CONFIGURATION:
-        if (stepTitle) stepTitle.textContent = 'DataAura Configuration';
+        if (stepTitle) stepTitle.textContent = 'Data Aura · Setup';
         if (nextBtn) {
           nextBtn.textContent = 'Start Visualization';
           nextBtn.style.display = 'block';
@@ -452,7 +686,7 @@ export class StepManager {
         break;
 
       case Step.VISUALIZATION:
-        if (stepTitle) stepTitle.textContent = 'DataAura Visualization';
+        if (stepTitle) stepTitle.textContent = 'Data Aura · Visualization';
         if (nextBtn) nextBtn.style.display = 'none';
         if (prevBtn) {
           prevBtn.textContent = 'Back to Settings';
@@ -581,10 +815,12 @@ export class StepManager {
       this.updateCalculatedParticles();
     });
 
-    reducedMotion.addEventListener('change', () => {
-      sessionStore.updateSelections({ reducedMotion: reducedMotion.checked });
-      this.updateCalculatedParticles();
-    });
+    if (reducedMotion) {
+      reducedMotion.addEventListener('change', () => {
+        sessionStore.updateSelections({ reducedMotion: reducedMotion.checked });
+        this.updateCalculatedParticles();
+      });
+    }
 
     gpsMode.addEventListener('change', () => {
       sessionStore.updateSelections({ gpsMode: gpsMode.value as any });
@@ -652,11 +888,60 @@ export class StepManager {
     });
   }
 
+  private setFormStep(step: number): void {
+    // Clamp step index
+    const max = this.formStepTitles.length - 1;
+    this.formStep = Math.max(0, Math.min(step, max));
+
+    const container = this.formContainer || (document.getElementById('customization-form') as HTMLDivElement | null);
+    if (!container) return;
+
+    // Toggle sections
+    const sections = Array.from(container.querySelectorAll<HTMLElement>('.step'));
+    sections.forEach((sec, i) => {
+      const active = i === this.formStep;
+      sec.style.display = active ? 'block' : 'none';
+      sec.setAttribute('aria-hidden', active ? 'false' : 'true');
+    });
+
+    // Update dots
+    const dots = Array.from(container.querySelectorAll<HTMLElement>('.w-dot'));
+    dots.forEach((d, i) => d.classList.toggle('active', i <= this.formStep));
+
+    // Update title
+    const titleEl = container.querySelector('#wizardTitle') as HTMLElement | null;
+    if (titleEl) titleEl.textContent = this.formStepTitles[this.formStep] || '';
+
+    // Update progress bar (0% at first step, 100% at last)
+    const bar = container.querySelector('#wizardBar') as HTMLElement | null;
+    if (bar) {
+      const pct = max > 0 ? (this.formStep / max) * 100 : 100;
+      bar.style.width = pct.toFixed(1) + '%';
+    }
+
+    // Update button states
+    const backBtn = container.querySelector('#wizardBack') as HTMLButtonElement | null;
+    const nextBtn = container.querySelector('#wizardNext') as HTMLButtonElement | null;
+    if (backBtn) backBtn.style.visibility = this.formStep === 0 ? 'hidden' : 'visible';
+    if (nextBtn) nextBtn.textContent = (this.formStep >= max) ? 'Start Visualization' : 'Next';
+  }
+
   private updateCompressionLabel(): void {
     const s = sessionStore.get().selections;
-    const minutes = Math.max(1, Math.round(1440 / Math.max(1, s.compressionFactor)));
+    const seconds = Math.max(1, Math.round(86400 / Math.max(1, s.compressionFactor)));
     const label = document.getElementById('compressionLabel');
-    if (label) label.textContent = `×${s.compressionFactor} (24h → ${minutes}m)`;
+    if (label) {
+      if (seconds >= 120) {
+        const minutes = Math.round(seconds / 60);
+        label.textContent = `24h → ${minutes}m`;
+      } else if (seconds >= 60) {
+        const minutes = Math.floor(seconds / 60);
+        const secs = seconds - minutes * 60;
+        label.textContent = `24h → ${minutes}m ${secs}s`;
+      } else {
+        label.textContent = `24h → ${seconds}s`;
+      }
+    }
   }
 
   private updateInferencesAndReview(): void {
@@ -727,7 +1012,7 @@ export class StepManager {
     const stpI = scaled(iv.stepsIntervalMs);
 
     const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-    const maxFor = (ms: number | null) => (ms == null ? 0 : clamp(Math.ceil(lifetimeMs / Math.max(1, ms)), 0, 10000));
+    const maxFor = (ms: number | null) => (ms == null ? 0 : clamp(Math.ceil(lifetimeMs / Math.max(1, ms)), 0, 20000));
 
     const maxGPS = maxFor(gpsI);
     const maxTrackers = maxFor(trkI);
@@ -737,8 +1022,21 @@ export class StepManager {
     const nonNull = [gpsI, trkI, telI, stpI].filter((v): v is number => v != null && isFinite(v));
     const spawnRate = nonNull.length > 0 ? Math.max(1, Math.min(...nonNull)) : null;
 
-    const sum = maxGPS + maxTrackers + maxTelemetry + maxSteps;
-    const maxParticles = clamp(sum + 500, 0, 10000);
+    // Calculate maxParticles using the same method as DataAuraApp.applySession()
+    // This uses daily events + buffer with proper buffer reservation
+    const stepsEventsPerDay = Math.max(0, Math.floor(inf.stepsPerDay / 10));
+    const typeMaxCounts = [
+      clamp(inf.gpsPerDay, 0, 20000),        // GPS events per day
+      clamp(inf.trackersPerDay, 0, 20000),   // Tracker events per day  
+      clamp(inf.telemetryPerDay, 0, 20000),  // Telemetry events per day
+      clamp(stepsEventsPerDay, 0, 20000),    // Fitness particles: 1 per 10 steps
+    ];
+    
+    const dailyEventsSum = typeMaxCounts.reduce((a, b) => a + b, 0);
+    // Calculate maxParticles with monotonic growth - never decrease the displayed value
+    // Cap at 20000 for performance but avoid "going back" behavior
+    const bufferSize = 500;
+    const maxParticles = Math.min(dailyEventsSum + bufferSize, 20000);
 
     const setText = (id: string, v: number | string | null) => {
       const el = document.getElementById(id);

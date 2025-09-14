@@ -3,10 +3,28 @@
 
 import { DataAuraApp } from "./DataAuraApp";
 import { StepManager, Step } from "./ui/StepManager";
-import { sessionStore } from "./stores/SessionStore";
+import { sessionStore, computeIntervals } from "./stores/SessionStore";
 
 let app: DataAuraApp | null = null;
 let stepManager: StepManager;
+
+// Apply test parameters (e.g., 30s compression) before UI initialization
+function applyTestParamsIfAny() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const has30s = params.has('test30s') || params.get('compressionSeconds') === '30' || params.get('compress') === '30s';
+    if (has30s) {
+      const factor = Math.floor((24 * 60 * 60 * 1000) / 30000); // 24h -> 30s
+      const current = sessionStore.get();
+      sessionStore.updateSelections({ compressionFactor: factor });
+      const iv = computeIntervals(current.inferred, factor);
+      sessionStore.updateIntervals(iv);
+      console.log(`[DEBUG_LOG] Applied test compression: 30s (factor=${factor}) via URL params`);
+    }
+  } catch (e) {
+    console.warn('Failed to apply test params', e);
+  }
+}
 
 // Initialize the step manager and handle step transitions
 function initializeStepManager() {
@@ -14,15 +32,60 @@ function initializeStepManager() {
   
   // Listen for step changes
   stepManager.onStepChange((step: Step) => {
+    const gear = document.getElementById('settingsGear') as HTMLElement | null;
+    const popup = document.getElementById('settingsPopup') as HTMLElement | null;
+    const progCont = document.getElementById('progressContainer') as HTMLElement | null;
+    const progBar = document.getElementById('progressBar') as HTMLElement | null;
+
     if (step === Step.VISUALIZATION) {
-      // Initialize Three.js application when reaching step 2
-      initializeVisualization();
-    } else if (step === Step.CONFIGURATION && app) {
-      // Stop the visualization when going back to configuration
-      app.stop();
+      // Show a brief transition for immersion, respecting reduced motion
+      const reduced = sessionStore.get().selections.reducedMotion;
+      showTransitionOverlay();
+      const delay = reduced ? 400 : 1800;
+      // Show gear and timeline
+      if (gear) gear.style.display = 'flex';
+      if (progCont) progCont.style.display = 'block';
+      // Start visualization only after loading animation completes
+      window.setTimeout(() => {
+        initializeVisualization();
+        hideTransitionOverlay();
+      }, delay);
+    } else if (step === Step.CONFIGURATION) {
+      // Stop the visualization when going back to configuration and hide any overlays
+      if (app) {
+        app.stop();
+      }
+      // Hide gear and popup
+      if (gear) gear.style.display = 'none';
+      if (popup) popup.style.display = 'none';
+      // Hide and reset timeline
+      if (progCont) progCont.style.display = 'none';
+      if (progBar) progBar.style.width = '0%';
+      hideTransitionOverlay();
     }
   });
   
+  // Wire settings gear and popup
+  const gearBtn = document.getElementById('settingsGear') as HTMLButtonElement | null;
+  const settingsPopup = document.getElementById('settingsPopup') as HTMLDivElement | null;
+  const backBtn = document.getElementById('btnBackToSettings') as HTMLButtonElement | null;
+  const resumeBtn = document.getElementById('btnResume') as HTMLButtonElement | null;
+
+  gearBtn?.addEventListener('click', () => {
+    if (!settingsPopup) return;
+    const cur = settingsPopup.style.display;
+    settingsPopup.style.display = (cur === 'none' || cur === '') ? 'block' : 'none';
+  });
+
+  backBtn?.addEventListener('click', () => {
+    if (settingsPopup) settingsPopup.style.display = 'none';
+    stepManager.setStep(Step.CONFIGURATION);
+  });
+
+  resumeBtn?.addEventListener('click', () => {
+    if (settingsPopup) settingsPopup.style.display = 'none';
+  });
+
   // Make step manager globally available
   (window as any).stepManager = stepManager;
   
@@ -73,6 +136,7 @@ function resetVisualization() {
 }
 
 // Initialize when DOM is ready
+applyTestParamsIfAny();
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initializeStepManager);
 } else {
@@ -83,6 +147,20 @@ if (document.readyState === 'loading') {
 (window as any).resetDataAura = () => {
   // Reset session store to defaults
   sessionStore.reset();
+
+  // Hide overlays
+  try {
+    const fin = document.getElementById('finishedOverlay'); if (fin) fin.style.display = 'none';
+    const trn = document.getElementById('transitionOverlay'); if (trn) trn.style.display = 'none';
+  } catch {}
+
+  // Hide gear and popup, hide/reset timeline
+  try {
+    const gear = document.getElementById('settingsGear') as HTMLElement | null; if (gear) gear.style.display = 'none';
+    const popup = document.getElementById('settingsPopup') as HTMLElement | null; if (popup) popup.style.display = 'none';
+    const progCont = document.getElementById('progressContainer') as HTMLElement | null; if (progCont) progCont.style.display = 'none';
+    const progBar = document.getElementById('progressBar') as HTMLElement | null; if (progBar) (progBar as HTMLElement).style.width = '0%';
+  } catch {}
 
   // Navigate back to configuration (Step 1) and reset the form UI
   if (stepManager) {
@@ -113,3 +191,45 @@ if (process.env.NODE_ENV === 'development') {
   
   console.log("Development helpers available via window.dataAuraHelpers");
 }
+
+
+// --- UI Overlay helpers ---
+function showTransitionOverlay() {
+  try {
+    const el = document.getElementById('transitionOverlay');
+    if (el) {
+      el.style.display = 'flex';
+    }
+    // Hide canvas while generating so the previous scene is not visible
+    const canvas = document.getElementById('root') as HTMLElement | null;
+    if (canvas) {
+      canvas.style.opacity = '0';
+      canvas.style.filter = 'blur(2px)';
+    }
+  } catch {}
+}
+
+function hideTransitionOverlay() {
+  try {
+    const el = document.getElementById('transitionOverlay');
+    if (el) {
+      el.style.display = 'none';
+    }
+    // Restore canvas visibility when generation overlay disappears
+    const canvas = document.getElementById('root') as HTMLElement | null;
+    if (canvas) {
+      canvas.style.opacity = '1';
+      canvas.style.filter = '';
+    }
+  } catch {}
+}
+
+// Intro overlay dismiss handler
+(window as any).dismissIntro = () => {
+  try {
+    const el = document.getElementById('introOverlay');
+    if (el) el.style.display = 'none';
+    const form = document.getElementById('customization-form') as HTMLElement | null;
+    if (form) form.style.display = 'block';
+  } catch {}
+};

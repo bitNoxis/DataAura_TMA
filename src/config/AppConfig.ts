@@ -63,7 +63,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     cameraFar: 2000,
     initialCameraPosition: [-75, -75, -75],
     backgroundColor: 0x000000,
-    backgroundAlpha: 0,
+    backgroundAlpha: 1,
     antialias: true
   },
   

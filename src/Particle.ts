@@ -11,6 +11,11 @@ class Particle extends Points {
   radiusFadeIn: number;
   typeId: number;
 
+  // Reusable vectors to prevent allocation in update loop
+  private tempVector1: Vector3;
+  private tempVector2: Vector3;
+  private tempVector3: Vector3;
+
   constructor(center: Object3D, size: number = 1.0, color: number = 0xffffff) {
     const geo = new BufferGeometry();
     // single vertex at origin; we'll position the whole Points object.
@@ -25,6 +30,11 @@ class Particle extends Points {
     this.alive = false;
     this.radiusFadeIn = 12; // start fading when within this radius of center
     this.typeId = -1;
+
+    // Initialize reusable vectors to prevent allocation in update loop
+    this.tempVector1 = new Vector3();
+    this.tempVector2 = new Vector3();
+    this.tempVector3 = new Vector3();
   }
 
   spawn(at: Vector3, initialVelocity: Vector3, color: number, size: number, map: Texture | null, typeId: number) {
@@ -43,27 +53,30 @@ class Particle extends Points {
 
   update(dt: number) {
     if (!this.alive) return;
-    // Accelerate slightly toward center
-    const toCenter = new Vector3().subVectors(this.center.position, this.position);
-    const dist = toCenter.length();
+    
+    // Accelerate slightly toward center - use tempVector1 for toCenter
+    this.tempVector1.subVectors(this.center.position, this.position);
+    const dist = this.tempVector1.length();
+    
     if (dist > 0.0001) {
-      toCenter.normalize();
+      this.tempVector1.normalize();
       // gentle attraction toward center
-      this.velocity.addScaledVector(toCenter, 4.0 * dt);
+      this.velocity.addScaledVector(this.tempVector1, 4.0 * dt);
     }
-    // slight swirl component
-    const swirl = new Vector3(-toCenter.y, toCenter.x, toCenter.z).multiplyScalar(0.5 * dt);
-    this.velocity.add(swirl);
+    
+    // slight swirl component - use tempVector2 for swirl
+    this.tempVector2.set(-this.tempVector1.y, this.tempVector1.x, this.tempVector1.z).multiplyScalar(0.5 * dt);
+    this.velocity.add(this.tempVector2);
 
     // Inside the core radius, damp movement and prevent outward motion to avoid any 'bounce'
     if (dist < this.radiusFadeIn) {
       // damp overall speed
       this.velocity.multiplyScalar(0.6);
-      // remove outward radial component
-      const outward = this.position.clone().sub(this.center.position).normalize();
-      const radialSpeed = this.velocity.dot(outward);
+      // remove outward radial component - use tempVector3 for outward direction
+      this.tempVector3.subVectors(this.position, this.center.position).normalize();
+      const radialSpeed = this.velocity.dot(this.tempVector3);
       if (radialSpeed > 0) {
-        this.velocity.addScaledVector(outward, -radialSpeed);
+        this.velocity.addScaledVector(this.tempVector3, -radialSpeed);
       }
     }
 

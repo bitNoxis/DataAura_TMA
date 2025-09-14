@@ -30,6 +30,11 @@ export class DataAuraApp {
 
   // Debug display state
   private debugEl: HTMLElement | null = null;
+  private finishedEl: HTMLElement | null = null;
+
+  // Test/debug flags
+  private testDisableSteps: boolean = false;
+  private spawnTargetsSnapshot: Record<number, number> | null = null;
   
   constructor(canvasElement: HTMLCanvasElement) {
     // Initialize core systems in dependency order
@@ -58,8 +63,53 @@ export class DataAuraApp {
     // Hook debug overlay element
     this.debugEl = document.getElementById('debugContent');
 
+    // Hook finished overlay element
+    this.finishedEl = document.getElementById('finishedOverlay');
+
     // Subscribe to session updates
     this.unsubscribeSession = sessionStore.subscribe((st) => this.applySession(st));
+
+    // Show finished overlay when particle simulation completes
+    this.particleSystem.onComplete(() => {
+      try {
+        const summaryEl = document.getElementById('finishedSummary');
+        if (summaryEl && this.spawnTargetsSnapshot) {
+          const t = this.spawnTargetsSnapshot;
+          const total = (t[0]||0) + (t[1]||0) + (t[2]||0) + (t[3]||0);
+          const st = sessionStore.get();
+          const intervals = st.intervals;
+          const compressedMs = intervals.compressedDayMs || 0;
+          const compressedSec = compressedMs > 0 ? (compressedMs/1000).toFixed(0) : '—';
+          const stepsActual = st.inferred?.stepsPerDay ?? 0; // show factual steps, not reduced particles
+          summaryEl.innerHTML = `
+            <div style="text-align:left;margin:0 auto 14px auto;max-width:460px;">
+              <div style="font-size:14px;color:#9cc9d7;margin-bottom:6px;">Your inputs became:</div>
+              <div style="font-size:13px;line-height:1.6;color:#e0f7fa;">
+                • GPS points: <strong>${t[0]||0}</strong><br/>
+                • App trackers: <strong>${t[1]||0}</strong><br/>
+                • Telemetry signals: <strong>${t[2]||0}</strong><br/>
+                • Fitness steps: <strong>${stepsActual}</strong><br/>
+              </div>
+              <div style="font-size:12px;color:#b0bec5;margin-top:10px;">Total rendered: <strong>${total}</strong> events across ~${compressedSec}s of a compressed day.</div>
+            </div>
+          `;
+        }
+        // Fade out canvas smoothly before showing end overlay
+        try {
+          const canvas = document.getElementById('root') as HTMLElement | null;
+          if (canvas) {
+            canvas.style.opacity = '0';
+            canvas.style.filter = 'blur(2px)';
+          }
+        } catch {}
+        // Show overlay after brief delay to allow fade
+        setTimeout(() => {
+          if (this.finishedEl) {
+            this.finishedEl.style.display = 'flex';
+          }
+        }, 650);
+      } catch {}
+    });
   }
   
   private setupSystemDependencies(): void {
@@ -93,18 +143,36 @@ export class DataAuraApp {
       2: scaled(intervals.telemetryIntervalMs),
       3: scaled(intervals.stepsIntervalMs),
     };
+
+    // Optional test flag: disable Steps stream to reduce particles
+    let disableSteps = false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('testNoSteps')) disableSteps = true;
+      if ((window as any).DISABLE_STEPS === true) disableSteps = true;
+    } catch {}
+    if (disableSteps) {
+      typeIntervals[3] = null;
+    }
+    this.testDisableSteps = disableSteps;
+
     this.particleSystem.setTypeIntervals(typeIntervals);
 
     // Compute per-type maxCount based on daily events (fixed regardless of time compression)
     // This ensures maxParticles stays constant - only timing changes, not particle count
     const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
     
-    const typeMaxCounts = [
-      clamp(state.inferred.gpsPerDay, 0, 10000),        // GPS events per day
-      clamp(state.inferred.trackersPerDay, 0, 10000),   // Tracker events per day  
-      clamp(state.inferred.telemetryPerDay, 0, 10000),  // Telemetry events per day
-      clamp(state.inferred.stepsPerDay, 0, 10000),      // Steps per day
+    const stepsEventsPerDay = Math.max(0, Math.floor(state.inferred.stepsPerDay / 10));
+    let typeMaxCounts = [
+      clamp(state.inferred.gpsPerDay, 0, 20000),        // GPS events per day
+      clamp(state.inferred.trackersPerDay, 0, 20000),   // Tracker events per day  
+      clamp(state.inferred.telemetryPerDay, 0, 20000),  // Telemetry events per day
+      clamp(stepsEventsPerDay, 0, 20000),               // Fitness particles: 1 per 10 steps
     ];
+
+    if (disableSteps) {
+      typeMaxCounts[3] = 0; // Remove steps contribution in test mode
+    }
 
     // Update particle type configs
     const currentTypes = this.configManager.get('particleTypes');
@@ -112,6 +180,17 @@ export class DataAuraApp {
       const updates: Partial<typeof t> = { maxCount: typeMaxCounts[i] };
       this.configManager.updateParticleType(t.id, updates);
     });
+
+    // Establish total spawn targets so the simulation can finish deterministically
+    const targets = {
+      0: typeMaxCounts[0],
+      1: typeMaxCounts[1],
+      2: typeMaxCounts[2],
+      3: typeMaxCounts[3],
+    };
+    this.particleSystem.setSpawnTargets(targets);
+    // snapshot for debug overlay
+    this.spawnTargetsSnapshot = { ...targets };
 
     // Update global particle system config
     const nonNull = Object.values(typeIntervals).filter((v): v is number => v != null && isFinite(v));
@@ -122,10 +201,27 @@ export class DataAuraApp {
     const speed = sel.reducedMotion ? { min: Math.max(6, base.speed.min * 0.7), max: Math.max(10, base.speed.max * 0.7) } : base.speed;
 
     const sum = typeMaxCounts.reduce((a, b) => a + b, 0);
-    // Global cap up to 10,000 with a small buffer for staggered spawns
-    const maxParticles = clamp(sum + 500, 0, 10000);
+    // Calculate maxParticles with monotonic growth - never decrease the displayed value
+    // Cap at 20000 for performance but avoid "going back" behavior (matches StepManager.ts logic)
+    const bufferSize = 500;
+    const maxParticles = Math.min(sum + bufferSize, 20000);
 
-    console.log(`[DEBUG] applySession: typeMaxCounts=${JSON.stringify(typeMaxCounts)}, sum=${sum}, maxParticles=${maxParticles}, spawnRate=${spawnRate}`);
+    // Enhanced debug logging with detailed calculation breakdown
+    console.log(`[DEBUG_LOG] === PARTICLE CALCULATION BREAKDOWN ===`);
+    console.log(`[DEBUG_LOG] Raw daily events (before 20k cap per stream):`);
+    console.log(`[DEBUG_LOG]   GPS events/day: ${state.inferred.gpsPerDay}`);
+    console.log(`[DEBUG_LOG]   Tracker events/day: ${state.inferred.trackersPerDay}`);
+    console.log(`[DEBUG_LOG]   Telemetry events/day: ${state.inferred.telemetryPerDay}`);
+    console.log(`[DEBUG_LOG]   Steps/day: ${state.inferred.stepsPerDay}`);
+    console.log(`[DEBUG_LOG] Clamped daily events (after 20k cap per stream): ${JSON.stringify(typeMaxCounts)}`);
+    console.log(`[DEBUG_LOG] Sum of daily events: ${sum}`);
+    console.log(`[DEBUG_LOG] Buffer size: ${bufferSize}`);
+    console.log(`[DEBUG_LOG] Final maxParticles (monotonic - no going back): ${maxParticles}`);
+    console.log(`[DEBUG_LOG] Calculation: Math.min(${sum} + ${bufferSize}, 20000) = ${maxParticles}`);
+    console.log(`[DEBUG_LOG] WHY 20,000 CAP: Performance/memory management - limits particle pool size`);
+    console.log(`[DEBUG_LOG]   to prevent browser slowdown and excessive memory usage.`);
+    console.log(`[DEBUG_LOG] Current spawn rate (fastest interval): ${spawnRate}ms`);
+    console.log(`[DEBUG_LOG] ============================================`);
     
     this.configManager.set('particleSystem', { spawnRate, maxParticles, speed });
   }
@@ -146,6 +242,7 @@ export class DataAuraApp {
 
     this.isRunning = true;
     this.lastTime = performance.now();
+    this.progressMs = 0;
     this.animate();
     
     console.log('DataAura application started');
@@ -186,6 +283,16 @@ export class DataAuraApp {
     
     // Update all systems
     this.update(deltaTime, currentTime);
+
+    // Update progress bar (compressed day timeline)
+    this.updateProgress(deltaTime);
+
+    // If simulation completed, stop the app (no further rendering needed)
+    if (this.particleSystem.isComplete()) {
+      console.log('Simulation completed. Stopping visualization.');
+      this.stop();
+      return;
+    }
     
     // Render the scene
     this.render();
@@ -210,10 +317,27 @@ export class DataAuraApp {
    * Update the bottom progress bar to reflect simulated day time
    */
   private updateProgress(deltaTime: number): void {
-    const compressedDayMs = sessionStore.get().intervals.compressedDayMs;
-    if (!compressedDayMs || !isFinite(compressedDayMs)) return;
-    this.progressMs = (this.progressMs + deltaTime * 1000) % Math.max(1, compressedDayMs);
-    const frac = Math.max(0, Math.min(1, this.progressMs / Math.max(1, compressedDayMs)));
+    // Link progress bar directly to particle spawning/completion so it ends just before finish
+    const prog = this.particleSystem.getProgress();
+    if (!prog) return;
+
+    // No targets configured: hold near-end until completion, then fill
+    if (prog.totalTarget <= 0) {
+      const fracNoTargets = prog.simulationComplete ? 1 : 0.99;
+      if (this.progressEl) (this.progressEl as HTMLElement).style.width = `${(fracNoTargets * 100).toFixed(1)}%`;
+      return;
+    }
+
+    let frac = Math.max(0, Math.min(1, prog.totalSpawned / Math.max(1, prog.totalTarget)));
+
+    // During grace period after last spawn but before overlay, hold just shy of 100%
+    if (prog.doneSpawning && !prog.simulationComplete) {
+      frac = Math.max(frac, 0.99);
+    }
+    if (prog.simulationComplete) {
+      frac = 1;
+    }
+
     if (this.progressEl) {
       (this.progressEl as HTMLElement).style.width = `${(frac * 100).toFixed(1)}%`;
     }
@@ -238,6 +362,32 @@ export class DataAuraApp {
         <strong>SPAWN RATE:</strong> ${stats.spawnRate}ms
       </div>
     `;
+
+    // Show compression and test flags to clarify outcomes
+    const compressedMs = sessionState.intervals.compressedDayMs;
+    const compressedSec = (compressedMs / 1000).toFixed(1);
+    html += `
+      <div style="color:#ffffff;margin-bottom:8px;">
+        <strong>COMPRESSION:</strong> ${compressedMs} ms (~${compressedSec}s)
+      </div>
+    `;
+    if (this.testDisableSteps) {
+      html += `
+        <div style="color:#ff8080;margin-bottom:8px;">
+          <strong>TEST MODE:</strong> Steps stream disabled (?testNoSteps)
+        </div>
+      `;
+    }
+
+    if (this.spawnTargetsSnapshot) {
+      const t = this.spawnTargetsSnapshot;
+      const total = (t[0]||0) + (t[1]||0) + (t[2]||0) + (t[3]||0);
+      html += `
+        <div style="color:#ffffff;margin-bottom:8px;">
+          <strong>TARGETS (per type):</strong> GPS=${t[0]||0}, Trackers=${t[1]||0}, Telemetry=${t[2]||0}, Steps=${t[3]||0} | Total=${total}
+        </div>
+      `;
+    }
 
     stats.typeBreakdown.forEach((type, index) => {
       const timeSinceLastSpawn = stats.currentTime - type.lastSpawn;

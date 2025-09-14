@@ -48,12 +48,12 @@ const defaultInferred = {
   stepsPerDay: 7000,
 };
 
-const defaultIntervals = computeIntervals(defaultInferred, 288);
+const defaultIntervals = computeIntervals(defaultInferred, 720);
 
 // Defaults aligning with requirements
 const DEFAULT_STATE: SessionState = {
   selections: {
-    compressionFactor: 288,
+    compressionFactor: 720,
     gpsMode: 'unknown',
     sitesPerDay: 20,
     blockingLevel: 'some',
@@ -146,11 +146,12 @@ export function computeIntervals(inferred: InferredDailyValues, compressionFacto
   const dayMs = 24 * 60 * 60 * 1000;
   const compressedDayMs = dayMs / Math.max(1, compressionFactor);
   const safeInterval = (count: number) => (count > 0 ? Math.max(1, Math.round(compressedDayMs / count)) : null);
+  const stepsEventsPerDay = Math.max(0, Math.floor(inferred.stepsPerDay / 10));
   return {
     gpsIntervalMs: safeInterval(inferred.gpsPerDay),
     trackersIntervalMs: safeInterval(inferred.trackersPerDay),
     telemetryIntervalMs: safeInterval(inferred.telemetryPerDay),
-    stepsIntervalMs: safeInterval(inferred.stepsPerDay),
+    stepsIntervalMs: safeInterval(stepsEventsPerDay),
     compressedDayMs,
   };
 }
