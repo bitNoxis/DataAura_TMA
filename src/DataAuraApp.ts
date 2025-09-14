@@ -80,7 +80,6 @@ export class DataAuraApp {
           const intervals = st.intervals;
           const compressedMs = intervals.compressedDayMs || 0;
           const compressedSec = compressedMs > 0 ? (compressedMs/1000).toFixed(0) : '—';
-          const stepsActual = st.inferred?.stepsPerDay ?? 0; // show factual steps, not reduced particles
           summaryEl.innerHTML = `
             <div style="text-align:left;margin:0 auto 14px auto;max-width:520px;">
               <div style="font-size:14px;color:#9cc9d7;margin-bottom:8px;">Color & count summary</div>
@@ -103,10 +102,16 @@ export class DataAuraApp {
                 </div>
               </div>
               <div style="font-size:12px;color:#b0bec5;margin-top:10px;">Total rendered: <strong>${total}</strong> particles across ~${compressedSec}s of a compressed day.</div>
-              <div style="font-size:11px;color:#9bb;margin-top:6px;">Note: Fitness ripples are visualized at ~1 per 10 steps. Your factual steps per day: <strong>${stepsActual}</strong>.</div>
             </div>
           `;
         }
+        // Hide UI chrome (timeline, gear) now that the experience is complete
+        try {
+          const gear = document.getElementById('settingsGear') as HTMLElement | null; if (gear) gear.style.display = 'none';
+          const popup = document.getElementById('settingsPopup') as HTMLElement | null; if (popup) popup.style.display = 'none';
+          const progCont = document.getElementById('progressContainer') as HTMLElement | null; if (progCont) progCont.style.display = 'none';
+          const progBar = document.getElementById('progressBar') as HTMLElement | null; if (progBar) (progBar as HTMLElement).style.width = '0%';
+        } catch {}
         // Fade out canvas smoothly before showing end overlay
         try {
           const canvas = document.getElementById('root') as HTMLElement | null;

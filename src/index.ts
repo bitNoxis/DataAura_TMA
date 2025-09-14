@@ -224,6 +224,18 @@ function hideTransitionOverlay() {
   } catch {}
 }
 
+// Toggle for the research accordion on the Finished overlay
+(window as any).toggleResearchAccordion = () => {
+  try {
+    const body = document.getElementById('researchAccordionBody') as HTMLElement | null;
+    const arrow = document.getElementById('researchAccordionArrow') as HTMLElement | null;
+    if (!body || !arrow) return;
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : 'block';
+    arrow.textContent = isOpen ? '⯆' : '⯅';
+  } catch {}
+};
+
 // Intro overlay dismiss handler
 (window as any).dismissIntro = () => {
   try {

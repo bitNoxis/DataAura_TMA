@@ -429,7 +429,7 @@ export class StepManager {
             <label for="compressionSlider">Compress 24 hours to on-screen time</label>
             <input id="compressionSlider" type="range" min="24" max="2880" step="1" value="${s.compressionFactor}">
             <div class="hint">Current: <span id="compressionLabel"></span></div>
-            <div class="hint">You are watching 24 hours of your data life compressed into the selected time. The bottom timeline fills as total events are rendered.</div>
+            <div class="hint">You are watching 24 hours of your data life compressed into the selected time.</div>
           </div>
         </div>
       </div>
@@ -486,7 +486,7 @@ export class StepManager {
 
       <div class="form-section step" data-step="3" style="display:none;">
         <h3>App telemetry</h3>
-        <div class="row" style="align-items:center;">
+        <div class="row" style="align-items:flex-start;">
           <div class="field">
             <label for="appsOpenedPerDay">How many apps do you open per day?</label>
             <input id="appsOpenedPerDay" type="range" min="0" max="200" step="1" value="${s.appsOpenedPerDay}">
@@ -501,17 +501,18 @@ export class StepManager {
               <option value="unknown">I don't know</option>
             </select>
           </div>
-          <div class="field" style="align-items:flex-start;">
-            <div class="mini-preview" aria-hidden="true">
+          <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
+            <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
               <span class="mini mini-telemetry" style="width:26px;height:26px;"></span>
             </div>
+            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
           </div>
         </div>
       </div>
 
       <div class="form-section step" data-step="4" style="display:none;">
         <h3>Fitness</h3>
-        <div class="row" style="align-items:center;">
+        <div class="row" style="align-items:flex-start;">
           <div class="field">
             <label for="wearableUse">Do you wear a smartwatch/band daily?</label>
             <select id="wearableUse">
@@ -526,10 +527,11 @@ export class StepManager {
             <input id="stepsInput" type="number" min="0" max="40000" step="100" placeholder="Leave empty to infer" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
             <div class="hint">Leave steps blank to let the system infer a typical value.</div>
           </div>
-          <div class="field" style="align-items:flex-start;">
-            <div class="mini-preview" aria-hidden="true">
+          <div class="field" style="grid-column: 1 / -1; align-items:flex-start;">
+            <div class="mini-preview" aria-hidden="true" style="margin-top:6px;">
               <span class="mini mini-steps" style="width:26px;height:26px;"></span>
             </div>
+            <div class="hint">This will be the symbol in the following abstract demonstration.</div>
           </div>
         </div>
       </div>
