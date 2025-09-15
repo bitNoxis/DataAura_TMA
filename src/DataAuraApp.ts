@@ -81,27 +81,23 @@ export class DataAuraApp {
           const compressedMs = intervals.compressedDayMs || 0;
           const compressedSec = compressedMs > 0 ? (compressedMs/1000).toFixed(0) : '—';
           summaryEl.innerHTML = `
-            <div style="text-align:left;margin:0 auto 14px auto;max-width:520px;">
-              <div style="font-size:14px;color:#9cc9d7;margin-bottom:8px;">Color & count summary</div>
+            <div style="text-align:left;margin:0 auto 14px auto;max-width:600px;">
+              <div style="font-size:14px;color:#9cc9d7;margin-bottom:8px;">Datapoint summary</div>
               <div style="display:grid;grid-template-columns:1fr;gap:6px;font-size:13px;line-height:1.6;color:#e0f7fa;">
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--gps);"></span>
-                  <span>Cyan — GPS pulses: <strong>${t[0]||0}</strong></span>
+                <div style="margin-bottom:4px;">
+                  <span>Cyan — GPS pulses: <strong>${t[0]||0}</strong> datapoints</span>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--trackers);"></span>
-                  <span>Magenta — Tracker squares: <strong>${t[1]||0}</strong></span>
+                <div style="margin-bottom:4px;">
+                  <span>Magenta — Tracker squares: <strong>${t[1]||0}</strong> datapoints</span>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--telemetry);"></span>
-                  <span>Violet — Telemetry signals: <strong>${t[2]||0}</strong></span>
+                <div style="margin-bottom:4px;">
+                  <span>Violet — Telemetry signals: <strong>${t[2]||0}</strong> datapoints</span>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--steps);"></span>
-                  <span>Pink — Fitness ripples: <strong>${t[3]||0}</strong></span>
+                <div style="margin-bottom:4px;">
+                  <span>Pink — Fitness ripples: <strong>${(t[3]||0) * 10}</strong> datapoints</span>
                 </div>
               </div>
-              <div style="font-size:12px;color:#b0bec5;margin-top:10px;">Total rendered: <strong>${total}</strong> particles across ~${compressedSec}s of a compressed day.</div>
+              <div style="font-size:12px;color:#b0bec5;margin-top:10px;">Total rendered: <strong>${total + (t[3]||0) * 9}</strong> datapoints across ~${compressedSec}s of a compressed day.</div>
             </div>
           `;
         }

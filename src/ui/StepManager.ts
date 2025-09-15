@@ -483,7 +483,7 @@ export class StepManager {
         <div class="row" style="align-items:flex-start;">
           <div class="field">
             <label for="appsOpenedPerDay">Application Usage Frequency</label>
-            <input id="appsOpenedPerDay" type="range" min="0" max="200" step="1" value="${s.appsOpenedPerDay}">
+            <input id="appsOpenedPerDay" type="range" min="0" max="50" step="1" value="${s.appsOpenedPerDay}">
             <div class="hint"><span id="appsOpenedPerDayLabel"></span> applications per day</div>
             <div class="hint description">Every application interaction generates telemetry packets containing usage metrics, performance data, and behavioral analytics transmitted to remote servers.</div>
           </div>
@@ -520,7 +520,7 @@ export class StepManager {
           </div>
           <div class="field">
             <label for="stepsInput">Daily Movement Data (optional)</label>
-            <input id="stepsInput" type="number" min="0" max="40000" step="100" placeholder="Auto-calculated if empty" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
+            <input id="stepsInput" type="number" min="0" max="15000" step="100" placeholder="Auto-calculated if empty" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
             <div class="hint description">Physical movement generates quantified self-data that feeds into health algorithms and behavioral prediction models.</div>
             <div class="hint mapping">Manifests as pink radial emissions (10:1 compression)</div>
           </div>
