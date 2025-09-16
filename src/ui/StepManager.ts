@@ -18,10 +18,10 @@ export class StepManager {
   private formStep: number = 0;
   private readonly formStepTitles: string[] = [
     'Time Compression',
-    'GPS',
+    'GPS Location Data',
     'Trackers',
     'App telemetry',
-    'Fitness'
+    'Health Data'
   ];
 
   constructor() {
@@ -415,10 +415,10 @@ export class StepManager {
       </div>
 
       <div class="form-section step" data-step="0">
-        <h3>Temporal Compression</h3>
+        <h3>Digital Day Duration</h3>
         <div class="row">
           <div class="field">
-            <label for="compressionSlider">Digital Day Duration</label>
+            <label for="compressionSlider">In what time do you want to see your estimated digital aura of one day?</label>
             <input id="compressionSlider" type="range" min="144" max="2880" step="1" value="${s.compressionFactor}">
             <div class="hint">Compression: <span id="compressionLabel"></span></div>
             <div class="hint description">Your 24-hour digital footprint will be visualized as an accelerated temporal flow, condensing a full day of data transmission into this viewing window.</div>
@@ -430,7 +430,7 @@ export class StepManager {
         <h3>Location Services</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="gpsMode">Location Tracking Frequency</label>
+            <label for="gpsMode">Do you have GPS enabled on your device?</label>
             <select id="gpsMode">
               <option value="always">Continuous tracking</option>
               <option value="navigating">Navigation-only</option>
@@ -450,21 +450,21 @@ export class StepManager {
       </div>
 
       <div class="form-section step" data-step="2" style="display:none;">
-        <h3>Surveillance Networks</h3>
+        <h3>Adtracking</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="sitesPerDay">Daily Digital Interactions</label>
+            <label for="sitesPerDay">Daily Digital Interactions (How many websites and apps do you open per day?)</label>
             <input id="sitesPerDay" type="range" min="0" max="200" step="1" value="${s.sitesPerDay}">
             <div class="hint"><span id="sitesPerDayLabel"></span> sites/apps per day</div>
             <div class="hint description">Each website and application embeds multiple tracking mechanisms that monitor behavioral patterns, creating invisible data profiles.</div>
           </div>
           <div class="field">
-            <label for="blockingLevel">Privacy Protection Level</label>
+            <label for="blockingLevel">Privacy Protection Level (Ad Blocking)</label>
             <select id="blockingLevel">
-              <option value="none">Unprotected</option>
-              <option value="some">Basic filtering</option>
-              <option value="strict">Enhanced privacy</option>
-              <option value="unknown">Uncertain</option>
+              <option value="none">Unprotected (I don't use an ad blocker)</option>
+              <option value="some">Basic filtering (Im using a simple ad blocker)</option>
+              <option value="strict">Enhanced privacy (I take my privacy seriously)</option>
+              <option value="unknown">Uncertain (I'm not sure)</option>
             </select>
             <div class="hint description">Blocking mechanisms reduce but cannot eliminate the pervasive nature of digital surveillance infrastructure.</div>
             <div class="hint mapping">Rendered as magenta geometric forms</div>
@@ -479,10 +479,10 @@ export class StepManager {
       </div>
 
       <div class="form-section step" data-step="3" style="display:none;">
-        <h3>Application Telemetry</h3>
+        <h3>App Usage Data and Statistics</h3>
         <div class="row" style="align-items:flex-start;">
           <div class="field">
-            <label for="appsOpenedPerDay">Application Usage Frequency</label>
+            <label for="appsOpenedPerDay">Application Usage Frequency (How many apps do you use per day?)</label>
             <input id="appsOpenedPerDay" type="range" min="0" max="50" step="1" value="${s.appsOpenedPerDay}">
             <div class="hint"><span id="appsOpenedPerDayLabel"></span> applications per day</div>
             <div class="hint description">Every application interaction generates telemetry packets containing usage metrics, performance data, and behavioral analytics transmitted to remote servers.</div>

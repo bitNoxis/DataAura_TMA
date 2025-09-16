@@ -661,14 +661,12 @@
         speeds: {
           title: 100,
           subtitle: 80,
-          description: 50,
-          credits: 40
+          description: 50
         },
         delays: {
           title: 800,
           subtitle: 3000,
           description: 6000,
-          credits: 11000,
           button: 16000
         }
       };
@@ -713,18 +711,24 @@
           typeWriter(document.getElementById('descriptionText'), typewriterConfig.description, typewriterConfig.speeds.description, () => {
             setTimeout(() => {
               document.getElementById('descriptionCursor').style.display = 'none';
+              
+              // Show credits with smooth fade-in after description is done
+              setTimeout(() => {
+                const creditsElement = document.getElementById('creditsText');
+                const creditsCursor = document.getElementById('creditsCursor');
+                creditsElement.textContent = typewriterConfig.credits;
+                creditsCursor.style.display = 'none';
+                
+                // Add smooth fade-in effect
+                creditsElement.style.opacity = '0';
+                creditsElement.style.transition = 'opacity 1.2s ease-in-out';
+                setTimeout(() => {
+                  creditsElement.style.opacity = '1';
+                }, 50);
+              }, 1500); // Wait 1.5 seconds after description cursor disappears
             }, 1000);
           });
         }, typewriterConfig.delays.description);
-
-        // Credits
-        setTimeout(() => {
-          typeWriter(document.getElementById('creditsText'), typewriterConfig.credits, typewriterConfig.speeds.credits, () => {
-            setTimeout(() => {
-              document.getElementById('creditsCursor').style.display = 'none';
-            }, 1000);
-          });
-        }, typewriterConfig.delays.credits);
 
         // Show begin button
         setTimeout(() => {
