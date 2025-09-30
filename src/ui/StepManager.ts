@@ -519,7 +519,7 @@ export class StepManager {
             <div class="hint description">Wearable devices create continuous biometric data streams, tracking movement patterns, heart rate, sleep cycles, and spatial displacement.</div>
           </div>
           <div class="field">
-            <label for="stepsInput">Daily Movement Data (optional)</label>
+            <label for="stepsInput">Daily Steps (optional)</label>
             <input id="stepsInput" type="number" min="0" max="15000" step="100" placeholder="Auto-calculated if empty" ${s.stepsInput == null ? '' : `value="${s.stepsInput}"`}>
             <div class="hint description">Physical movement generates quantified self-data that feeds into health algorithms and behavioral prediction models.</div>
             <div class="hint mapping">Manifests as pink radial emissions (10:1 compression)</div>
