@@ -101,26 +101,6 @@ const maxParticles = clamp(sum + 500, 0, 10000); // +500 buffer
 
 **Key Change:** MaxParticles now represents the total daily events for each stream, ensuring that changing time compression only affects timing, not the total number of particles displayed.
 
-## Debug Log Analysis
-
-From your debug logs:
-
-**Session 1:** `typeMaxCounts=[6,2,6,187], sum=201, maxParticles=701`
-- GPS: 6 concurrent particles
-- Trackers: 2 concurrent particles  
-- Telemetry: 6 concurrent particles
-- Steps: 187 concurrent particles
-- Total: 201 + 500 buffer = 701
-
-**Session 2:** `typeMaxCounts=[7,4,88,534], sum=633, maxParticles=1133`
-- GPS: 7 concurrent particles
-- Trackers: 4 concurrent particles
-- Telemetry: 88 concurrent particles  
-- Steps: 534 concurrent particles
-- Total: 633 + 500 buffer = 1133
-
-The differences come from different user settings affecting the daily event calculations and resulting spawn intervals.
-
 ## Reset Functionality
 
 The new "Complete Reset" button:
